@@ -1,6 +1,15 @@
 import type { Lang } from '../data/menu';
 
 const en = {
+  cv_hunger: 'How hungry are you?', cv_hunger_sub: 'Let’s size up your craving.',
+  cv_flavour: 'What flavours are calling?', cv_flavour_sub: 'Pick any that sound good.',
+  cv_texture: 'Crunchy or soft?', cv_texture_sub: 'Go with your gut.',
+  cv_diet: 'Veg or non-veg?', cv_diet_sub: 'We’ll only show what fits.',
+  cv_budget: 'Budget per dish?', cv_budget_sub: 'No judgement, promise.',
+  cv_result: 'Your perfect bites', cv_result_sub: 'Matched to everything you picked.',
+  d_light: 'Just a snack', d_filling: 'Feed me properly', d_spicy: 'Bring the heat', d_mild: 'Easy & comforting', d_cheesy: 'Melty goodness', d_saucy: 'Drippy & rich',
+  d_crispy: 'Golden crunch', d_steamed: 'Soft & juicy', d_either: 'Surprise me', d_veg: 'Only vegetarian', d_nonveg: 'Chicken please', d_anydiet: 'Show me everything', d_anybudget: 'Money’s no matter',
+  either: 'Either works', top_pick: 'Top pick for you', also_great: 'Also great for you', view: 'View', start_over: 'Start over', menu_all: 'See full menu', any_diet: 'Any diet', relax_diet: 'Show all diets',
   q_mood: 'How was your visit today?', q_mood_sub: 'Just tap one — there’s no wrong answer.',
   q_ate: 'What did you have?', q_ate_sub: 'Tap everything you tried.',
   q_love: 'What did you love?', q_love_meh: 'Was anything good?', q_love_sub: 'Pick a few that feel true.',
@@ -46,6 +55,15 @@ const en = {
 export type Key = keyof typeof en;
 
 const hi: Partial<Record<Key, string>> = {
+  cv_hunger: 'कितनी भूख है?', cv_hunger_sub: 'आपकी क्रेविंग का अंदाज़ा लगाते हैं।',
+  cv_flavour: 'कौन सा स्वाद चाहिए?', cv_flavour_sub: 'जो अच्छा लगे, चुनें।',
+  cv_texture: 'कुरकुरा या नरम?', cv_texture_sub: 'दिल की सुनें।',
+  cv_diet: 'वेज या नॉन-वेज?', cv_diet_sub: 'हम वही दिखाएँगे जो सही हो।',
+  cv_budget: 'प्रति डिश बजट?', cv_budget_sub: 'कोई बात नहीं, बेझिझक चुनें।',
+  cv_result: 'आपके लिए परफ़ेक्ट बाइट्स', cv_result_sub: 'आपकी पसंद के हिसाब से।',
+  d_light: 'बस थोड़ा सा', d_filling: 'पेट भर के', d_spicy: 'तीखा चाहिए', d_mild: 'हल्का और सुकून भरा', d_cheesy: 'पिघला चीज़', d_saucy: 'सॉस से भरपूर',
+  d_crispy: 'सुनहरा क्रंच', d_steamed: 'नरम और रसीला', d_either: 'सरप्राइज़ करो', d_veg: 'सिर्फ़ शाकाहारी', d_nonveg: 'चिकन चाहिए', d_anydiet: 'सब दिखाओ', d_anybudget: 'बजट की फ़िक्र नहीं',
+  either: 'कुछ भी चलेगा', top_pick: 'आपके लिए टॉप पिक', also_great: 'ये भी बढ़िया हैं', view: 'देखें', start_over: 'फिर से शुरू', menu_all: 'पूरा मेन्यू', any_diet: 'कोई भी', relax_diet: 'सभी डाइट दिखाएँ',
   q_mood: 'आज का अनुभव कैसा रहा?', q_mood_sub: 'बस एक पर टैप करें — कोई ग़लत जवाब नहीं।',
   q_ate: 'आपने क्या खाया?', q_ate_sub: 'जो भी खाया, सब चुनें।',
   q_love: 'आपको क्या पसंद आया?', q_love_meh: 'कुछ अच्छा लगा?', q_love_sub: 'जो सच लगे, वही चुनें।',
@@ -81,6 +99,15 @@ const hi: Partial<Record<Key, string>> = {
 };
 
 const hinglish: Partial<Record<Key, string>> = {
+  cv_hunger: 'Kitni bhook hai?', cv_hunger_sub: 'Chalo craving ka size dekhte hain.',
+  cv_flavour: 'Kaunsa flavour chahiye?', cv_flavour_sub: 'Jo achha lage, chuno.',
+  cv_texture: 'Crunchy ya soft?', cv_texture_sub: 'Dil ki suno.',
+  cv_diet: 'Veg ya non-veg?', cv_diet_sub: 'Sirf wahi dikhayenge jo fit ho.',
+  cv_budget: 'Per dish budget?', cv_budget_sub: 'No judgement, promise.',
+  cv_result: 'Aapke perfect bites', cv_result_sub: 'Aapke choices se match kiya.',
+  d_light: 'Bas halka sa', d_filling: 'Pet bhar ke', d_spicy: 'Teekha chahiye', d_mild: 'Halka & comfy', d_cheesy: 'Melty cheese', d_saucy: 'Sauce se bhara',
+  d_crispy: 'Golden crunch', d_steamed: 'Soft & juicy', d_either: 'Surprise karo', d_veg: 'Sirf veg', d_nonveg: 'Chicken please', d_anydiet: 'Sab dikhao', d_anybudget: 'Budget ki tension nahi',
+  either: 'Kuch bhi chalega', top_pick: 'Aapke liye top pick', also_great: 'Ye bhi mast hain', view: 'Dekho', start_over: 'Phir se', menu_all: 'Pura menu', any_diet: 'Koi bhi', relax_diet: 'Saare diets dikhao',
   q_mood: 'Aaj ka visit kaisa raha?', q_mood_sub: 'Bas ek tap karo — koi galat jawab nahi.',
   q_ate: 'Kya khaaya aapne?', q_ate_sub: 'Jo bhi try kiya, sab chuno.',
   q_love: 'Kya pasand aaya?', q_love_meh: 'Kuch achha laga?', q_love_sub: 'Jo sach lage, wahi chuno.',

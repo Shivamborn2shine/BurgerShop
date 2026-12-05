@@ -38,7 +38,7 @@ export default function App() {
   const loc = useLocation();
   const [intro, setIntro] = useState(() => loc.pathname === '/' && !session.get('intro'));
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
-  const focus = loc.pathname === '/review';
+  const focus = loc.pathname === '/review' || loc.pathname === '/craving';
   const done = () => { session.set('intro', '1'); setIntro(false); };
 
   return (
