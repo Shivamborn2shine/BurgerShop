@@ -38,13 +38,14 @@ export default function App() {
   const loc = useLocation();
   const [intro, setIntro] = useState(() => loc.pathname === '/' && !session.get('intro'));
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
+  const focus = loc.pathname === '/review';
   const done = () => { session.set('intro', '1'); setIntro(false); };
 
   return (
     <div className="min-h-dvh">
       <AnimatePresence>{intro && <Intro onDone={done} />}</AnimatePresence>
       <Header />
-      <main id="main" className="pb-24 md:pb-10">
+      <main id="main" className={focus ? '' : 'pb-24 md:pb-10'}>
         <Suspense fallback={<div className="mx-auto max-w-5xl px-4 py-10"><div className="h-40 animate-pulse rounded-3xl bg-line/50" /></div>}>
           <Routes>
             <Route path="/" element={<Home />} />
@@ -59,8 +60,8 @@ export default function App() {
           </Routes>
         </Suspense>
       </main>
-      <Footer />
-      <BottomNav />
+      {!focus && <Footer />}
+      {!focus && <BottomNav />}
     </div>
   );
 }

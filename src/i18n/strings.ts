@@ -1,6 +1,13 @@
 import type { Lang } from '../data/menu';
 
 const en = {
+  q_mood: 'How was your visit today?', q_mood_sub: 'Just tap one — there’s no wrong answer.',
+  q_ate: 'What did you have?', q_ate_sub: 'Tap everything you tried.',
+  q_love: 'What did you love?', q_love_meh: 'Was anything good?', q_love_sub: 'Pick a few that feel true.',
+  q_better: 'Anything we could do better?', q_better_sub: 'Optional — honest words help the kitchen improve.', all_good: 'Nothing, all good',
+  q_words: 'Want to add a line of your own?', q_words_sub: 'Optional — one personal line makes a review feel real.', words_ph: 'e.g. Perfect spot after college with friends…',
+  q_ready: 'Your review is ready', q_ready_sub: 'Read it, tweak anything, then post it on Google.',
+  cont: 'Continue', skip_step: 'Skip', more_opts: 'More options', fewer_opts: 'Fewer options', write_own: 'Or write your own on Google', from_tray: 'From your tray',
   nav_home: 'Home', nav_menu: 'Menu', nav_tray: 'Tray', nav_review: 'Review',
   hero_sub: 'Find your next favourite bite — burgers, momos and more.',
   cta_menu: 'Explore menu', cta_review: 'Share experience', cta_craving: 'Find my craving',
@@ -26,7 +33,7 @@ const en = {
   step_good: 'What stood out?', step_good_sub: 'Pick what you genuinely liked.', step_bad: 'Anything that could be better?', step_bad_sub: 'Honest feedback is welcome — it stays in your review only if you keep it.',
   step_highlights: 'Dish highlights', step_note: 'In your own words', note_ph: 'e.g. Came with friends after college, the momo chutney was the star…',
   step_style: 'Review style', lang_label: 'Language', len_short: 'Short', len_detailed: 'Detailed',
-  generate: 'Craft my review', generating: 'Crafting…', regenerate: 'Try another version', your_review: 'Your review', edit_hint: 'You can edit anything before posting.',
+  generate: 'Craft my review', generating: 'Crafting…', regenerate: 'New version', your_review: 'Your review', edit_hint: 'You can edit anything before posting.',
   copy_open: 'Copy & open Google', copy: 'Copy', copied: 'Copied!', copy_fail: 'Couldn’t copy automatically — select the text and copy it.',
   stars_note: 'You choose your own star rating on Google.', ai_badge: 'AI polished', smart_badge: 'Smart draft',
   need_more: 'Pick at least a mood or one thing you noticed — or write a few words.', gl_missing: 'Google review link will be added by the restaurant soon.',
@@ -39,6 +46,13 @@ const en = {
 export type Key = keyof typeof en;
 
 const hi: Partial<Record<Key, string>> = {
+  q_mood: 'आज का अनुभव कैसा रहा?', q_mood_sub: 'बस एक पर टैप करें — कोई ग़लत जवाब नहीं।',
+  q_ate: 'आपने क्या खाया?', q_ate_sub: 'जो भी खाया, सब चुनें।',
+  q_love: 'आपको क्या पसंद आया?', q_love_meh: 'कुछ अच्छा लगा?', q_love_sub: 'जो सच लगे, वही चुनें।',
+  q_better: 'हम क्या बेहतर कर सकते हैं?', q_better_sub: 'वैकल्पिक — आपकी ईमानदारी हमें बेहतर बनाती है।', all_good: 'सब बढ़िया था',
+  q_words: 'अपनी तरफ़ से एक लाइन जोड़ें?', q_words_sub: 'वैकल्पिक — एक निजी लाइन रिव्यू को असली बनाती है।', words_ph: 'जैसे: दोस्तों के साथ बैठने की बढ़िया जगह…',
+  q_ready: 'आपका रिव्यू तैयार है', q_ready_sub: 'पढ़ें, चाहें तो बदलें, फिर Google पर पोस्ट करें।',
+  cont: 'आगे बढ़ें', skip_step: 'स्किप', more_opts: 'और विकल्प', fewer_opts: 'कम विकल्प', write_own: 'या Google पर खुद लिखें', from_tray: 'आपकी ट्रे से',
   nav_home: 'होम', nav_menu: 'मेन्यू', nav_tray: 'ट्रे', nav_review: 'रिव्यू',
   hero_sub: 'अपना अगला पसंदीदा बाइट खोजिए — बर्गर, मोमोज़ और भी बहुत कुछ।',
   cta_menu: 'मेन्यू देखें', cta_review: 'अनुभव साझा करें', cta_craving: 'मेरी क्रेविंग खोजें', table_at: 'आप यहाँ हैं', demo_badge: 'डेमो मेन्यू · सैंपल कीमतें',
@@ -57,7 +71,7 @@ const hi: Partial<Record<Key, string>> = {
   step_tried: 'आपने क्या खाया?', step_tried_sub: 'वैकल्पिक — रिव्यू को ख़ास बनाता है।', step_mood: 'कुल मिलाकर अनुभव कैसा रहा?', mood_loved: 'बहुत पसंद आया', mood_good: 'अच्छा', mood_mixed: 'मिला-जुला', mood_meh: 'ठीक नहीं',
   step_good: 'क्या अच्छा लगा?', step_good_sub: 'जो सच में पसंद आया वही चुनें।', step_bad: 'क्या बेहतर हो सकता था?', step_bad_sub: 'सच्चा फ़ीडबैक स्वागत योग्य है।',
   step_highlights: 'डिश की ख़ास बातें', step_note: 'अपने शब्दों में', note_ph: 'जैसे: दोस्तों के साथ आए थे, मोमो की चटनी कमाल थी…', step_style: 'रिव्यू स्टाइल', lang_label: 'भाषा', len_short: 'छोटा', len_detailed: 'विस्तृत',
-  generate: 'मेरा रिव्यू तैयार करें', generating: 'तैयार हो रहा है…', regenerate: 'दूसरा वर्ज़न', your_review: 'आपका रिव्यू', edit_hint: 'पोस्ट करने से पहले कुछ भी बदल सकते हैं।',
+  generate: 'मेरा रिव्यू तैयार करें', generating: 'तैयार हो रहा है…', regenerate: 'नया वर्ज़न', your_review: 'आपका रिव्यू', edit_hint: 'पोस्ट करने से पहले कुछ भी बदल सकते हैं।',
   copy_open: 'कॉपी करें और Google खोलें', copy: 'कॉपी', copied: 'कॉपी हो गया!', copy_fail: 'अपने-आप कॉपी नहीं हुआ — टेक्स्ट चुनकर कॉपी करें।', stars_note: 'स्टार रेटिंग आप Google पर खुद चुनेंगे।', ai_badge: 'AI से निखारा', smart_badge: 'स्मार्ट ड्राफ़्ट',
   need_more: 'कम से कम एक मूड या एक बात चुनें — या कुछ शब्द लिखें।', gl_missing: 'Google रिव्यू लिंक जल्द जोड़ा जाएगा।',
   private_fb: 'मालिक को निजी फ़ीडबैक भेजें', fb_title: 'निजी फ़ीडबैक', fb_sub: 'केवल रेस्टोरेंट टीम तक जाता है।', fb_send: 'भेजें', fb_ph: 'हमें क्या जानना चाहिए?', fb_unavailable: 'निजी फ़ीडबैक इनबॉक्स अभी जुड़ा नहीं है। कृपया स्टाफ़ को सीधे बताएँ — धन्यवाद!', fb_ok: 'धन्यवाद — टीम इसे पढ़ेगी।',
@@ -67,6 +81,13 @@ const hi: Partial<Record<Key, string>> = {
 };
 
 const hinglish: Partial<Record<Key, string>> = {
+  q_mood: 'Aaj ka visit kaisa raha?', q_mood_sub: 'Bas ek tap karo — koi galat jawab nahi.',
+  q_ate: 'Kya khaaya aapne?', q_ate_sub: 'Jo bhi try kiya, sab chuno.',
+  q_love: 'Kya pasand aaya?', q_love_meh: 'Kuch achha laga?', q_love_sub: 'Jo sach lage, wahi chuno.',
+  q_better: 'Kya better ho sakta tha?', q_better_sub: 'Optional — honest feedback se kitchen better banta hai.', all_good: 'Sab badhiya tha',
+  q_words: 'Apni taraf se ek line add karein?', q_words_sub: 'Optional — ek personal line review ko real banati hai.', words_ph: 'Jaise: college ke baad dosto ke saath perfect jagah…',
+  q_ready: 'Aapka review ready hai', q_ready_sub: 'Padho, kuch bhi badlo, phir Google pe post karo.',
+  cont: 'Aage chalo', skip_step: 'Skip', more_opts: 'Aur options', fewer_opts: 'Kam options', write_own: 'Ya Google pe khud likho', from_tray: 'Aapki tray se',
   hero_sub: 'Apna next favourite bite dhoondo — burgers, momos aur bahut kuch.',
   cta_menu: 'Menu dekho', cta_review: 'Experience share karo', cta_craving: 'Meri craving dhoondo', table_at: 'Aap ho', demo_badge: 'Demo menu · sample prices',
   featured: 'Grill se fresh', featured_sub: 'Shuru karne ke liye kuch dishes', anatomy_title: 'Perfect bite ke andar', anatomy_sub: 'Layer pe tap karo',
@@ -83,7 +104,7 @@ const hinglish: Partial<Record<Key, string>> = {
   step_tried: 'Aapne kya try kiya?', step_tried_sub: 'Optional — review ko specific banata hai.', step_mood: 'Overall visit kaisa raha?', mood_loved: 'Bahut pasand aaya', mood_good: 'Achha', mood_mixed: 'Mixed', mood_meh: 'Theek nahi',
   step_good: 'Kya achha laga?', step_good_sub: 'Jo sach mein pasand aaya wahi chuno.', step_bad: 'Kya better ho sakta tha?', step_bad_sub: 'Honest feedback welcome hai.',
   step_highlights: 'Dish highlights', step_note: 'Apne words mein', note_ph: 'Jaise: dosto ke saath aaye the, momo ki chutney kamaal thi…', step_style: 'Review style', lang_label: 'Language',
-  generate: 'Mera review banao', generating: 'Ban raha hai…', regenerate: 'Doosra version', your_review: 'Aapka review', edit_hint: 'Post karne se pehle kuch bhi edit kar sakte ho.',
+  generate: 'Mera review banao', generating: 'Ban raha hai…', regenerate: 'Naya version', your_review: 'Aapka review', edit_hint: 'Post karne se pehle kuch bhi edit kar sakte ho.',
   copy_open: 'Copy karo & Google kholo', copied: 'Copy ho gaya!', copy_fail: 'Auto copy nahi hua — text select karke copy karo.', stars_note: 'Star rating aap Google pe khud chunoge.',
   need_more: 'Kam se kam ek mood ya ek cheez chuno — ya kuch words likho.', gl_missing: 'Google review link restaurant jaldi add karega.',
   private_fb: 'Owner ko private feedback bhejo', fb_sub: 'Sirf restaurant team tak jaata hai.', fb_send: 'Bhejo', fb_ph: 'Humein kya pata hona chahiye?', fb_unavailable: 'Private feedback inbox abhi connected nahi hai. Please staff ko seedha batayein — thank you!', fb_ok: 'Thank you — team isse padhegi.',

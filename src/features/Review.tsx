@@ -1,29 +1,43 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, Lock, Pencil, RefreshCw, Sparkles, Wand2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Copy, Lock, Pencil, RefreshCw, X } from 'lucide-react';
 import { useI18n, LANGS } from '../i18n/I18n';
 import { categories, dishes, findVariant, tx, type Lang } from '../data/menu';
-import { BAD, CLOSERS, GOOD, HIGHLIGHTS, MOODS, MOOD_EMOJI, type Chip, type Mood } from '../data/reviewChips';
-import { hasSubstance, type ReviewInput } from '../lib/composeReview';
+import { BAD, CLOSERS, GOOD, HIGHLIGHTS, MOODS, MOOD_EMOJI, type Mood } from '../data/reviewChips';
+import type { ReviewInput } from '../lib/composeReview';
 import { generateReview, type Draft } from '../lib/reviewApi';
 import { business } from '../data/business';
 import { useTray } from '../lib/tray';
-import { ART_BG, FoodArt } from '../components/FoodArt';
+import { FoodArt } from '../components/FoodArt';
 import type { Key } from '../i18n/strings';
 
-const STEPS: Key[] = ['s1', 's2', 's3'];
+/**
+ * Review flow designed for low effort and calm:
+ * one question per screen · feeling first · big targets · optional steps say "Skip" ·
+ * Continue breathes once there's an answer · the draft writes itself on the last screen.
+ */
+const STEPS = ['mood', 'ate', 'love', 'better', 'words', 'ready'] as const;
+type Step = (typeof STEPS)[number];
+const MOOD_TINT: Record<Mood, string> = { loved: 'from-[#FFE1D6] to-[#FFC9B5]', good: 'from-[#FFF0CF] to-[#FFE0A3]', mixed: 'from-[#EFEAE2] to-[#E0D8CC]', meh: 'from-[#E8E6EE] to-[#D6D3E0]' };
+
+const slide = {
+  enter: (d: number) => ({ x: d > 0 ? '100%' : '-30%', opacity: d > 0 ? 1 : 0 }),
+  center: { x: 0, opacity: 1 },
+  exit: (d: number) => ({ x: d > 0 ? '-30%' : '100%', opacity: d > 0 ? 0 : 1 }),
+};
 
 export default function Review() {
   const { t, lang } = useI18n();
   const [params] = useSearchParams();
   const { lines } = useTray();
-  const [step, setStep] = useState(0);
+  const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
   const [dishIds, setDishIds] = useState<string[]>(() => { const d = params.get('dish'); return d && dishes.some((x) => x.id === d) ? [d] : []; });
   const [mood, setMood] = useState<Mood | null>(null);
   const [good, setGood] = useState<string[]>([]);
   const [bad, setBad] = useState<string[]>([]);
+  const [allGood, setAllGood] = useState(false);
   const [hl, setHl] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [rLang, setRLang] = useState<Lang>(lang);
@@ -33,225 +47,318 @@ export default function Review() {
   const [busy, setBusy] = useState(false);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e6));
   const [fbOpen, setFbOpen] = useState(false);
-  const [showBad, setShowBad] = useState(false);
+  const [copied, setCopied] = useState<'idle' | 'ok' | 'fail'>('idle');
+  const [glMsg, setGlMsg] = useState(false);
   useEffect(() => { setRLang(lang); }, [lang]);
-  useEffect(() => { if (mood === 'mixed' || mood === 'meh') setShowBad(true); }, [mood]);
 
+  const step: Step = STEPS[i];
   const trayDishIds = useMemo(() => [...new Set(Object.keys(lines).map((v) => findVariant(v)?.dish.id).filter(Boolean) as string[])], [lines]);
-  const triedCats = useMemo(() => [...new Set(dishIds.map((id) => dishes.find((d) => d.id === id)!.category))], [dishIds]);
-  const hlChips = triedCats.flatMap((c) => HIGHLIGHTS[c] ?? []);
-  useEffect(() => { setHl((h) => h.filter((id) => hlChips.some((c) => c.id === id))); }, [triedCats.join()]); // eslint-disable-line
+  const hlChips = useMemo(() => [...new Set(dishIds.map((id) => dishes.find((d) => d.id === id)!.category))].flatMap((c) => HIGHLIGHTS[c] ?? []), [dishIds]);
+  useEffect(() => { setHl((h) => h.filter((id) => hlChips.some((c) => c.id === id))); }, [hlChips]);
 
-  const input: ReviewInput = { dishIds, mood, good, bad, highlights: hl, note, lang: rLang, length };
-  const ready = hasSubstance(input);
-  const go = (n: number) => { setDir(n > step ? 1 : -1); setStep(n); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const go = (n: number) => { if (n < 0 || n >= STEPS.length) return; setDir(n > i ? 1 : -1); setI(n); window.scrollTo({ top: 0 }); };
+  const next = () => go(i + 1);
   const tog = (set: React.Dispatch<React.SetStateAction<string[]>>) => (id: string) => set((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
-  const run = async (nextSeed: number) => {
-    if (!ready) return;
-    setBusy(true);
-    let d = await generateReview(input, nextSeed);
-    for (let i = 1; i < 5 && draft && d.text === text; i++) d = await generateReview(input, nextSeed + i); // ensure a visibly new version
-    setDraft(d); setText(d.text); setSeed(nextSeed); setBusy(false);
+  // the review writes itself when the last screen opens, and again when language/length change
+  const input: ReviewInput = { dishIds, mood, good, bad, highlights: hl, note, lang: rLang, length };
+  const reqRef = useRef(0);
+  const write = async (s: number) => {
+    const id = ++reqRef.current; setBusy(true); setCopied('idle');
+    const d = await generateReview(input, s);
+    if (id !== reqRef.current) return;
+    setDraft(d); setText(d.text); setSeed(s); setBusy(false);
+  };
+  useEffect(() => { if (step === 'ready') void write(seed); }, [step, rLang, length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const answered = { mood: !!mood, ate: dishIds.length > 0, love: good.length + hl.length > 0, better: bad.length > 0 || allGood, words: note.trim().length > 0, ready: true }[step];
+
+  const copyOpen = async () => {
+    let ok = false;
+    const p = navigator.clipboard?.writeText(text).then(() => (ok = true)).catch(() => (ok = false));
+    if (business.googleReviewUrl) window.open(business.googleReviewUrl, '_blank', 'noopener,noreferrer'); // keep in the same tap
+    else setGlMsg(true);
+    await p; setCopied(ok ? 'ok' : 'fail');
   };
 
+  // most common feelings first, then up to 2 highlights per dish type, then the rest behind "More"
+  const loveChips = useMemo(() => {
+    const top = ['taste', 'fresh', 'service', 'value'];
+    const byCat = new Map<string, number>();
+    const hlTop = hlChips.filter((c) => { const cat = Object.keys(HIGHLIGHTS).find((k) => HIGHLIGHTS[k].includes(c))!; const n = byCat.get(cat) ?? 0; byCat.set(cat, n + 1); return n < 2; });
+    const primary = [...GOOD.filter((c) => top.includes(c.id)), ...hlTop, CLOSERS[0]];
+    const rest = [...GOOD, ...hlChips, ...CLOSERS].filter((c) => !primary.includes(c));
+    return { list: [...primary, ...rest], limit: primary.length };
+  }, [hlChips]);
+
   return (
-    <div className="mx-auto max-w-2xl px-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="eyebrow flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />OneScan360 Review Studio</div>
-          <h1 className="h-display mt-1 text-[28px] leading-tight sm:text-[34px]">{t('rv_title')}</h1>
-          <p className="mt-1 text-sm text-brown">{t('rv_sub')}</p>
+    <div className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-md flex-col px-4 pb-32">
+      {/* progress */}
+      <div className="flex items-center gap-3 pt-1">
+        <button onClick={() => go(i - 1)} aria-label="Back" className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition-opacity ${i ? 'bg-paper shadow-card' : 'pointer-events-none opacity-0'}`}><ArrowLeft className="h-4 w-4" /></button>
+        <div className="flex flex-1 gap-1.5" aria-label={`Step ${i + 1} of ${STEPS.length}`}>
+          {STEPS.map((s, k) => (
+            <div key={s} className="h-1.5 flex-1 overflow-hidden rounded-full bg-line/70">
+              <motion.div className="h-full rounded-full bg-red" initial={false} animate={{ width: k <= i ? '100%' : '0%' }} transition={{ duration: 0.45, ease: 'easeOut' }} />
+            </div>
+          ))}
         </div>
+        <span className="w-9 text-right text-xs font-bold tabular-nums text-brown">{i + 1}/{STEPS.length}</span>
       </div>
-      <GoogleDirect />
 
-      {/* stepper */}
-      <ol className="mt-6 grid grid-cols-3 gap-2" aria-label="Steps">
-        {STEPS.map((k, i) => (
-          <li key={k}>
-            <button onClick={() => (i < 2 || ready) && go(i)} className="w-full text-left" aria-current={step === i ? 'step' : undefined}>
-              <div className="h-1.5 overflow-hidden rounded-full bg-line">
-                <motion.div className="h-full rounded-full bg-red" initial={false} animate={{ width: step >= i ? '100%' : '0%' }} transition={{ duration: 0.4 }} />
-              </div>
-              <div className={`mt-1.5 truncate text-[11px] font-extrabold uppercase tracking-wider ${step >= i ? 'text-char' : 'text-brown/60'}`}>0{i + 1} · {t(k)}</div>
-            </button>
-          </li>
-        ))}
-      </ol>
+      {/* screen */}
+      <div className="relative mt-6 flex-1 overflow-x-clip">
+        <AnimatePresence mode="popLayout" custom={dir} initial={false}>
+          <motion.section key={step} custom={dir} variants={slide} initial="enter" animate="center" exit="exit"
+            transition={{ type: 'spring', stiffness: 260, damping: 30 }} className="w-full">
+            <Q title={step === 'love' && (mood === 'mixed' || mood === 'meh') ? t('q_love_meh') : t(`q_${step === 'ready' ? 'ready' : step}` as Key)}
+              sub={t(`q_${step}_sub` as Key)} emoji={step === 'ready' ? '✨' : undefined} />
 
-      <div className="relative mt-5 overflow-x-clip">
-        <AnimatePresence mode="wait" custom={dir} initial={false}>
-          <motion.div key={step} custom={dir}
-            variants={{ in: (d: number) => ({ x: d * 40, opacity: 0 }), on: { x: 0, opacity: 1 }, out: (d: number) => ({ x: d * -40, opacity: 0 }) }}
-            initial="in" animate="on" exit="out" transition={{ duration: 0.25, ease: 'easeOut' }}>
-            {step === 0 && (
-              <section>
-                <h2 className="h-display text-xl sm:text-2xl">{t('step_tried')}</h2>
-                <p className="text-sm text-brown">{t('step_tried_sub')}</p>
-                {trayDishIds.length > 0 && (
-                  <button onClick={() => setDishIds((s) => [...new Set([...s, ...trayDishIds])])} className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber/25 px-3.5 py-2 text-sm font-bold text-[#6B3F06] tap">
-                    🧺 + {trayDishIds.length} from {t('tray_title')}
-                  </button>
-                )}
-                {categories.map((c) => (
-                  <div key={c.id} className="mt-5">
-                    <div className="mb-2 text-xs font-extrabold uppercase tracking-wider text-brown">{c.emoji} {tx(c.name, lang)}</div>
-                    <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-                      {dishes.filter((d) => d.category === c.id).map((d) => {
-                        const on = dishIds.includes(d.id);
-                        return (
-                          <button key={d.id} onClick={() => tog(setDishIds)(d.id)} aria-pressed={on}
-                            className={`relative flex flex-col items-center rounded-xl border-2 p-1.5 pb-2 text-center sm:rounded-2xl sm:p-2 transition-all tap ${on ? 'border-red bg-red/5' : 'border-transparent bg-paper shadow-card'}`}>
-                            <div className={`grid h-12 w-full place-items-center rounded-lg bg-gradient-to-br ${ART_BG[d.category]} sm:h-16`}><FoodArt art={d.art} className="h-11 w-11 sm:h-14 sm:w-14" /></div>
-                            <span className="mt-1 line-clamp-2 text-[10.5px] font-bold leading-tight sm:text-[12px]">{tx(d.name, lang)}</span>
-                            <AnimatePresence>{on && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-red text-cream shadow-lift"><Check className="h-3.5 w-3.5" strokeWidth={3} /></motion.span>}</AnimatePresence>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-                <StepNav next={() => go(1)} nextLabel={dishIds.length ? `${t('s2')} (${dishIds.length})` : t('skip')} />
-              </section>
-            )}
-
-            {step === 1 && (
-              <section>
-                <h2 className="h-display text-xl sm:text-2xl">{t('step_mood')}</h2>
-                <div className="mt-3 grid grid-cols-4 gap-2" role="radiogroup">
-                  {MOODS.map((m) => (
-                    <button key={m} role="radio" aria-checked={mood === m} onClick={() => setMood(mood === m ? null : m)}
-                      className={`flex flex-col items-center gap-1 rounded-2xl border-2 px-1 py-3 transition-all tap ${mood === m ? 'border-red bg-red/5' : 'border-transparent bg-paper shadow-card'}`}>
-                      <motion.span animate={mood === m ? { scale: [1, 1.35, 1.15], rotate: [0, -10, 0] } : { scale: 1 }} className="text-2xl sm:text-3xl">{MOOD_EMOJI[m]}</motion.span>
-                      <span className="text-[12px] font-bold leading-tight">{t(`mood_${m}` as Key)}</span>
-                    </button>
+            {step === 'mood' && (
+              <>
+                <div className="mt-6 grid grid-cols-2 gap-3" role="radiogroup">
+                  {MOODS.map((m, k) => (
+                    <motion.button key={m} role="radio" aria-checked={mood === m}
+                      initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * k }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => { setMood(m); setTimeout(() => { setDir(1); setI(1); }, 420); }}
+                      className={`relative flex aspect-[5/4] flex-col items-center justify-center gap-2 rounded-3xl bg-gradient-to-br ${MOOD_TINT[m]} transition-shadow ${mood === m ? 'shadow-lift ring-[3px] ring-red' : ''}`}>
+                      <motion.span className="text-[44px] leading-none" animate={mood === m ? { scale: [1, 1.3, 1.1], rotate: [0, -8, 0] } : { scale: 1 }}>{MOOD_EMOJI[m]}</motion.span>
+                      <span className="text-[15px] font-bold">{t(`mood_${m}` as Key)}</span>
+                    </motion.button>
                   ))}
                 </div>
+                <GoogleLink />
+              </>
+            )}
 
-                {hlChips.length > 0 && (
-                  <ChipGroup title={t('step_highlights')} chips={hlChips} sel={hl} onTog={tog(setHl)} lang={lang} />
-                )}
-                <ChipGroup title={t('step_good')} sub={t('step_good_sub')} chips={[...GOOD, ...CLOSERS]} sel={good} onTog={tog(setGood)} lang={lang} />
-
-                <div className="mt-6 rounded-3xl border border-line bg-paper/60 p-4">
-                  <button onClick={() => setShowBad((s) => !s)} aria-expanded={showBad} className="flex w-full items-center justify-between text-left">
-                    <span><span className="block font-bold">{t('step_bad')}</span><span className="text-xs text-brown">{t('step_bad_sub')}</span></span>
-                    <motion.span animate={{ rotate: showBad ? 45 : 0 }} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-cream text-lg font-bold">+</motion.span>
+            {step === 'ate' && (
+              <>
+                {trayDishIds.length > 0 && (
+                  <button onClick={() => setDishIds((s) => [...new Set([...s, ...trayDishIds])])} className="mt-4 inline-flex items-center gap-2 rounded-full bg-amber/25 px-3.5 py-2 text-[13px] font-bold text-[#6B3F06] tap">
+                    🧺 {t('from_tray')} · {trayDishIds.length}
                   </button>
-                  <AnimatePresence initial={false}>
-                    {showBad && (
-                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                        <div className="flex flex-wrap gap-2 pt-3">
-                          {BAD.map((c) => <button key={c.id} onClick={() => tog(setBad)(c.id)} aria-pressed={bad.includes(c.id)} className="chip chip-bad"><span>{c.emoji}</span>{c.label[lang]}</button>)}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                <label className="mt-6 block">
-                  <span className="font-bold">{t('step_note')} <span className="text-xs font-semibold text-brown">· optional</span></span>
-                  <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, 300))} rows={3} placeholder={t('note_ph')}
-                    className="mt-2 w-full resize-none rounded-2xl border border-line bg-paper p-3.5 text-[16px] outline-none focus:border-red" />
-                  <span className="block text-right text-xs text-brown">{note.length}/300</span>
-                </label>
-
-                <StepNav back={() => go(0)} next={() => go(2)} disabled={!ready} hint={!ready ? t('need_more') : undefined} nextLabel={t('s3')} />
-              </section>
-            )}
-
-            {step === 2 && (
-              <section>
-                <div className="card p-4">
-                  <div className="text-xs font-extrabold uppercase tracking-wider text-brown">{t('lang_label')}</div>
-                  <div className="mt-2 grid grid-cols-3 gap-1 rounded-2xl bg-cream p-1">
-                    {LANGS.map((l) => (
-                      <button key={l.id} onClick={() => setRLang(l.id)} aria-pressed={rLang === l.id} className="relative rounded-xl py-2.5 text-sm font-bold">
-                        {rLang === l.id && <motion.span layoutId="rlang" className="absolute inset-0 rounded-xl bg-paper shadow-card" />}
-                        <span className={`relative ${rLang === l.id ? 'text-red' : 'text-brown'}`}>{l.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <div className="mt-3 text-xs font-extrabold uppercase tracking-wider text-brown">{t('step_style')}</div>
-                  <div className="mt-2 grid grid-cols-2 gap-1 rounded-2xl bg-cream p-1">
-                    {(['short', 'detailed'] as const).map((l) => (
-                      <button key={l} onClick={() => setLength(l)} aria-pressed={length === l} className="relative rounded-xl py-2.5 text-sm font-bold">
-                        {length === l && <motion.span layoutId="rlen" className="absolute inset-0 rounded-xl bg-paper shadow-card" />}
-                        <span className={`relative ${length === l ? 'text-red' : 'text-brown'}`}>{t(l === 'short' ? 'len_short' : 'len_detailed')}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {!draft && (
-                  <motion.button whileTap={{ scale: 0.97 }} onClick={() => run(seed)} disabled={busy || !ready} className="btn-red mt-5 w-full sm:py-4 sm:text-lg">
-                    {busy ? <Cooking /> : <><Wand2 className="h-5 w-5" />{t('generate')}</>}
-                  </motion.button>
                 )}
-                <p className="mt-3 flex gap-2 text-xs text-brown"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />{t('privacy_ai')}</p>
-
-                <AnimatePresence>
-                  {draft && <ResultCard key="res" draft={draft} text={text} setText={setText} busy={busy}
-                    onRegen={() => run(seed + 1)} onBack={() => go(1)} />}
-                </AnimatePresence>
-                {!draft && <StepNav back={() => go(1)} />}
-              </section>
+                <DishPicker selected={dishIds} onToggle={tog(setDishIds)} />
+              </>
             )}
-          </motion.div>
+
+            {step === 'love' && <Chips chips={loveChips.list} sel={[...hl, ...good]} onTog={(id) => (hlChips.some((c) => c.id === id) ? tog(setHl)(id) : tog(setGood)(id))} lang={lang} limit={loveChips.limit} />}
+
+            {step === 'better' && (
+              <>
+                <motion.button whileTap={{ scale: 0.97 }} aria-pressed={allGood}
+                  onClick={() => { setAllGood(true); setBad([]); setTimeout(() => { setDir(1); setI(4); }, 380); }}
+                  className={`mt-5 flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3.5 text-left font-bold transition-colors ${allGood ? 'border-leaf bg-leaf/10' : 'border-line bg-paper'}`}>
+                  <span className="text-2xl">👌</span>{t('all_good')}
+                  {allGood && <Check className="ml-auto h-5 w-5 text-leaf" />}
+                </motion.button>
+                <Chips chips={BAD} sel={bad} onTog={(id) => { setAllGood(false); tog(setBad)(id); }} lang={lang} limit={7} dark />
+              </>
+            )}
+
+            {step === 'words' && (
+              <textarea autoFocus={false} value={note} onChange={(e) => setNote(e.target.value.slice(0, 300))} rows={4} placeholder={t('words_ph')}
+                className="mt-5 w-full resize-none rounded-3xl border border-line bg-paper p-4 text-[16px] leading-relaxed shadow-card outline-none placeholder:text-brown/60 focus:border-red" />
+            )}
+
+            {step === 'ready' && (
+              <div className="mt-5">
+                <div className="flex gap-2">
+                  <Seg items={LANGS.map((l) => ({ id: l.id, label: l.label }))} value={rLang} onChange={(v) => setRLang(v as Lang)} id="rl" />
+                  <Seg items={[{ id: 'short', label: t('len_short') }, { id: 'detailed', label: t('len_detailed') }]} value={length} onChange={(v) => setLength(v as 'short' | 'detailed')} id="len" />
+                </div>
+                <Draft draft={draft} text={text} setText={setText} busy={busy} onRegen={() => write(seed + 1)} />
+                {copied === 'fail' && <p role="alert" className="mt-2 text-center text-sm font-semibold text-red">{t('copy_fail')}</p>}
+                {glMsg && <p role="status" className="mt-2 text-center text-sm text-brown">{copied === 'ok' ? `${t('copied')} ` : ''}{t('gl_missing')}</p>}
+                <p className="mt-3 text-center text-xs text-brown">⭐ {t('stars_note')}</p>
+                <button onClick={() => setFbOpen(true)} className="mx-auto mt-5 flex items-center gap-1.5 text-xs font-semibold text-brown underline-offset-2 hover:underline"><Lock className="h-3.5 w-3.5" />{t('private_fb')}</button>
+              </div>
+            )}
+          </motion.section>
         </AnimatePresence>
       </div>
 
-      <button onClick={() => setFbOpen(true)} className="mt-10 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-line py-4 text-sm font-bold text-brown hover:text-char">
-        <Lock className="h-4 w-4" />{t('private_fb')}
-      </button>
+      {/* action bar */}
+      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-cream via-cream/95 to-cream/0 px-4 pt-6 md:pb-4">
+        <div className="mx-auto max-w-md pb-3">
+          {step === 'ready' ? (
+            <Breathe on={!busy && !!text} onClick={copyOpen} disabled={busy || !text}>
+              {copied === 'ok' ? <><Check className="h-5 w-5" />{t('copied')}</> : <><GoogleG />{t('copy_open')}</>}
+            </Breathe>
+          ) : step === 'mood' ? (
+            <Breathe on={!!mood} onClick={next} disabled={!mood}>{t('cont')}<ArrowRight className="h-5 w-5" /></Breathe>
+          ) : answered ? (
+            <Breathe on onClick={next}>{t('cont')}<ArrowRight className="h-5 w-5" /></Breathe>
+          ) : (
+            <button onClick={next} className="btn w-full border border-line bg-paper/90 text-brown">{t('skip_step')}</button>
+          )}
+        </div>
+      </div>
       <AnimatePresence>{fbOpen && <FeedbackSheet onClose={() => setFbOpen(false)} />}</AnimatePresence>
     </div>
   );
 }
 
-function GoogleDirect() {
-  const { t } = useI18n();
-  const [msg, setMsg] = useState(false);
-  if (business.googleReviewUrl)
-    return <a href={business.googleReviewUrl} target="_blank" rel="noopener noreferrer" className="mt-4 flex items-center justify-between rounded-2xl bg-paper px-4 py-3 shadow-card tap"><span><span className="block text-sm font-bold">{t('rv_direct')}</span><span className="text-xs text-brown">{t('rv_direct_sub')}</span></span><GoogleG /></a>;
+function Q({ title, sub, emoji }: { title: string; sub: string; emoji?: string }) {
   return (
-    <button onClick={() => setMsg(true)} className="mt-4 flex w-full items-center justify-between rounded-2xl bg-paper px-4 py-3 text-left shadow-card">
-      <span><span className="block text-sm font-bold">{t('rv_direct')}</span><span className="text-xs text-brown">{msg ? t('gl_missing') : t('rv_direct_sub')}</span></span><GoogleG />
-    </button>
+    <header>
+      <motion.h1 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="h-display text-[28px] leading-[1.1]">
+        {title}{emoji && <span className="ml-1">{emoji}</span>}
+      </motion.h1>
+      <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.18 }} className="mt-1.5 text-[14px] text-brown">{sub}</motion.p>
+    </header>
   );
 }
-const GoogleG = () => (
-  <svg viewBox="0 0 48 48" className="h-7 w-7 shrink-0" aria-hidden><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-);
 
-function ChipGroup({ title, sub, chips, sel, onTog, lang }: { title: string; sub?: string; chips: Chip[]; sel: string[]; onTog: (id: string) => void; lang: Lang }) {
+/** Primary action that gently "breathes" once the guest has answered, so the next move is obvious. */
+function Breathe({ on, onClick, disabled, children }: { on: boolean; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
   return (
-    <div className="mt-6">
-      <div className="font-bold">{title}</div>
-      {sub && <div className="text-xs text-brown">{sub}</div>}
-      <div className="mt-2.5 flex flex-wrap gap-2">
-        {chips.map((c) => (
-          <motion.button key={c.id} layout whileTap={{ scale: 0.92 }} onClick={() => onTog(c.id)} aria-pressed={sel.includes(c.id)} className="chip">
-            <span>{c.emoji}</span>{c.label[lang]}
+    <motion.button onClick={onClick} disabled={disabled} whileTap={{ scale: 0.97 }}
+      animate={on ? { scale: [1, 1.025, 1], boxShadow: ['0 10px 24px -10px rgba(185,35,47,.45)', '0 14px 34px -6px rgba(185,35,47,.7)', '0 10px 24px -10px rgba(185,35,47,.45)'] } : { scale: 1, boxShadow: '0 0 0 rgba(0,0,0,0)' }}
+      transition={on ? { duration: 1.8, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.2 }}
+      className={`relative flex min-h-[54px] w-full items-center justify-center gap-2 overflow-hidden rounded-2xl text-[16px] font-extrabold transition-colors ${on ? 'bg-red text-cream' : 'bg-line/70 text-brown/70'}`}>
+      {on && <motion.span aria-hidden className="absolute inset-y-0 -left-1/3 w-1/3 skew-x-[-20deg] bg-white/20" animate={{ x: ['0%', '450%'] }} transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut', repeatDelay: 0.6 }} />}
+      <span className="relative flex items-center gap-2">{children}</span>
+    </motion.button>
+  );
+}
+
+function Chips({ chips, sel, onTog, lang, limit, dark }: { chips: { id: string; emoji: string; label: Record<Lang, string> }[]; sel: string[]; onTog: (id: string) => void; lang: Lang; limit: number; dark?: boolean }) {
+  const { t } = useI18n();
+  const [all, setAll] = useState(false);
+  const shown = all ? chips : chips.slice(0, limit).concat(chips.slice(limit).filter((c) => sel.includes(c.id)));
+  return (
+    <div className="mt-5">
+      <div className="flex flex-wrap gap-2.5">
+        {shown.map((c, k) => (
+          <motion.button key={c.id} layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: Math.min(k, 10) * 0.03 }}
+            whileTap={{ scale: 0.92 }} onClick={() => onTog(c.id)} aria-pressed={sel.includes(c.id)}
+            className={`inline-flex min-h-[46px] items-center gap-2 rounded-full border-2 px-4 text-[14.5px] font-semibold transition-colors ${sel.includes(c.id) ? (dark ? 'border-char bg-char text-cream' : 'border-red bg-red text-cream shadow-lift') : 'border-line bg-paper text-char'}`}>
+            <span className="text-[17px]">{c.emoji}</span>{c.label[lang]}
           </motion.button>
         ))}
       </div>
+      {chips.length > limit && (
+        <button onClick={() => setAll((a) => !a)} className="mt-4 text-sm font-bold text-red">{all ? t('fewer_opts') : `+ ${t('more_opts')}`}</button>
+      )}
     </div>
   );
 }
 
-function StepNav({ back, next, nextLabel, disabled, hint }: { back?: () => void; next?: () => void; nextLabel?: string; disabled?: boolean; hint?: string }) {
+function DishPicker({ selected, onToggle }: { selected: string[]; onToggle: (id: string) => void }) {
+  const { lang } = useI18n();
+  const [cat, setCat] = useState(categories[0].id);
   return (
-    <div className="sticky bottom-[72px] z-20 mt-8 md:bottom-4">
-      {hint && <p className="mb-2 rounded-xl bg-paper/95 px-3 py-2 text-center text-xs font-semibold text-brown shadow-card">{hint}</p>}
-      <div className="flex gap-2">
-        {back && <button onClick={back} className="btn-ghost" aria-label="Back"><ArrowLeft className="h-5 w-5" /></button>}
-        {next && <button onClick={next} disabled={disabled} className="btn-red flex-1">{nextLabel}<ArrowRight className="h-5 w-5" /></button>}
+    <div className="mt-5">
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        {categories.map((c) => {
+          const n = selected.filter((id) => dishes.find((d) => d.id === id)?.category === c.id).length;
+          return (
+            <button key={c.id} onClick={() => setCat(c.id)} className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-bold transition-colors ${cat === c.id ? 'bg-char text-cream' : 'bg-paper text-brown'}`}>
+              {c.emoji} {tx(c.name, lang)}
+              {n > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red px-1 text-[11px] text-cream">{n}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <motion.div key={cat} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3 grid grid-cols-2 gap-2.5">
+        {dishes.filter((d) => d.category === cat).map((d) => {
+          const on = selected.includes(d.id);
+          return (
+            <motion.button key={d.id} whileTap={{ scale: 0.95 }} onClick={() => onToggle(d.id)} aria-pressed={on}
+              className={`relative flex items-center gap-2 rounded-2xl border-2 p-2 pr-3 text-left transition-colors ${on ? 'border-red bg-red/5' : 'border-transparent bg-paper shadow-card'}`}>
+              <FoodArt art={d.art} className="h-11 w-11 shrink-0" />
+              <span className="text-[13px] font-bold leading-tight">{tx(d.name, lang)}</span>
+              <AnimatePresence>{on && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-red text-cream"><Check className="h-3 w-3" strokeWidth={3} /></motion.span>}</AnimatePresence>
+            </motion.button>
+          );
+        })}
+      </motion.div>
+    </div>
+  );
+}
+
+function Seg({ items, value, onChange, id }: { items: { id: string; label: string }[]; value: string; onChange: (v: string) => void; id: string }) {
+  return (
+    <div className="flex flex-1 rounded-full bg-paper p-1 shadow-card">
+      {items.map((it) => (
+        <button key={it.id} onClick={() => onChange(it.id)} aria-pressed={value === it.id} className="relative flex-1 whitespace-nowrap rounded-full px-1.5 py-1.5 text-[12px] font-bold">
+          {value === it.id && <motion.span layoutId={`seg-${id}`} className="absolute inset-0 rounded-full bg-red" />}
+          <span className={`relative ${value === it.id ? 'text-cream' : 'text-brown'}`}>{it.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function GoogleLink() {
+  const { t } = useI18n();
+  const [msg, setMsg] = useState(false);
+  const cls = 'mx-auto mt-8 flex items-center gap-2 text-[13px] font-semibold text-brown underline-offset-4 hover:underline';
+  return business.googleReviewUrl
+    ? <a href={business.googleReviewUrl} target="_blank" rel="noopener noreferrer" className={cls}><GoogleG small />{t('write_own')}</a>
+    : <><button onClick={() => setMsg(true)} className={cls}><GoogleG small />{t('write_own')}</button>{msg && <p className="mt-1 text-center text-xs text-brown">{t('gl_missing')}</p>}</>;
+}
+
+function Draft({ draft, text, setText, busy, onRegen }: { draft: Draft | null; text: string; setText: (s: string) => void; busy: boolean; onRegen: () => void }) {
+  const { t } = useI18n();
+  const [edit, setEdit] = useState(false);
+  useEffect(() => setEdit(false), [draft]);
+  return (
+    <div className="relative mt-4 overflow-hidden rounded-[24px] bg-paper shadow-lift ring-1 ring-red/10">
+      <div className="flex items-center justify-between px-4 pt-3.5">
+        <div className="flex items-center gap-2">
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-red text-[11px] font-extrabold text-cream">You</span>
+          <span className="text-[13px] font-bold">{business.name}</span>
+        </div>
+        {draft && <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${draft.source === 'ai' ? 'bg-char text-cream' : 'bg-amber/25 text-[#6B3F06]'}`}>✦ {t(draft.source === 'ai' ? 'ai_badge' : 'smart_badge')}</span>}
+      </div>
+      <div className="relative min-h-[150px] px-4 pb-2 pt-3">
+        {(busy || !draft) && (
+          <div className="absolute inset-0 z-10 grid place-items-center bg-paper/85 backdrop-blur-[2px]">
+            <span className="flex items-center gap-2 font-bold text-red"><Cooking /></span>
+          </div>
+        )}
+        {edit ? (
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={Math.max(5, Math.ceil(text.length / 36))} aria-label={t('your_review')}
+            className="w-full resize-none rounded-xl border border-line bg-cream/40 p-3 text-[16px] leading-relaxed outline-none focus:border-red" />
+        ) : draft ? (
+          <p className="text-[16px] leading-relaxed" onClick={() => setEdit(true)}>
+            {text === draft.text ? draft.text.split(' ').map((w, k) => (
+              <motion.span key={`${draft.text.length}-${k}`} initial={{ opacity: 0, filter: 'blur(4px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} transition={{ delay: k * 0.022, duration: 0.25 }}>{w} </motion.span>
+            )) : text}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex border-t border-line">
+        <button onClick={onRegen} disabled={busy} className="flex flex-1 items-center justify-center gap-1.5 py-3 text-[13px] font-bold text-char disabled:opacity-50">
+          <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />{t('regenerate')}
+        </button>
+        <span className="w-px bg-line" />
+        <button onClick={() => setEdit((e) => !e)} className="flex flex-1 items-center justify-center gap-1.5 py-3 text-[13px] font-bold text-char">
+          {edit ? <><Check className="h-4 w-4" />Done</> : <><Pencil className="h-4 w-4" />Edit</>}
+        </button>
+        <span className="w-px bg-line" />
+        <CopyBtn text={text} />
       </div>
     </div>
   );
 }
+
+function CopyBtn({ text }: { text: string }) {
+  const { t } = useI18n();
+  const [s, setS] = useState<'idle' | 'ok' | 'fail'>('idle');
+  return (
+    <button onClick={() => navigator.clipboard?.writeText(text).then(() => setS('ok'), () => setS('fail'))} className="flex flex-1 items-center justify-center gap-1.5 py-3 text-[13px] font-bold text-char">
+      {s === 'ok' ? <><Check className="h-4 w-4 text-leaf" />{t('copied')}</> : <><Copy className="h-4 w-4" />{t('copy')}</>}
+    </button>
+  );
+}
+
+const GoogleG = ({ small }: { small?: boolean }) => (
+  <svg viewBox="0 0 48 48" className={`${small ? 'h-4 w-4' : 'h-6 w-6'} shrink-0`} aria-hidden><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+);
 
 function Cooking() {
   const { t } = useI18n();
@@ -260,67 +367,6 @@ function Cooking() {
       <motion.span animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }} className="inline-block">🍳</motion.span>
       {t('generating')}
     </span>
-  );
-}
-
-function ResultCard({ draft, text, setText, busy, onRegen, onBack }: { draft: Draft; text: string; setText: (s: string) => void; busy: boolean; onRegen: () => void; onBack: () => void }) {
-  const { t } = useI18n();
-  const [edit, setEdit] = useState(false);
-  const [copy, setCopy] = useState<'idle' | 'ok' | 'fail'>('idle');
-  const [glMsg, setGlMsg] = useState(false);
-  const taRef = useRef<HTMLTextAreaElement>(null);
-  const words = draft.text.split(' ');
-  useEffect(() => { setEdit(false); setCopy('idle'); }, [draft]);
-
-  const doCopy = async () => {
-    try { await navigator.clipboard.writeText(text); setCopy('ok'); return true; }
-    catch { setCopy('fail'); setEdit(true); setTimeout(() => taRef.current?.select(), 50); return false; }
-  };
-  const copyOpen = () => {
-    const p = doCopy();
-    if (business.googleReviewUrl) window.open(business.googleReviewUrl, '_blank', 'noopener,noreferrer'); // same gesture
-    else { setGlMsg(true); void p; }
-  };
-
-  return (
-    <motion.div initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 200, damping: 22 }} className="mt-5">
-      <div className="relative overflow-hidden rounded-[26px] bg-paper shadow-lift ring-1 ring-red/10">
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-red text-sm font-extrabold text-cream">You</span>
-            <div className="leading-tight"><div className="text-sm font-bold">{t('your_review')}</div><div className="text-[11px] text-brown">{business.name}</div></div>
-          </div>
-          <span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${draft.source === 'ai' ? 'bg-char text-cream' : 'bg-amber/25 text-[#6B3F06]'}`}>✦ {t(draft.source === 'ai' ? 'ai_badge' : 'smart_badge')}</span>
-        </div>
-        <div className="relative min-h-[140px] p-4">
-          {busy && <div className="absolute inset-0 z-10 grid place-items-center bg-paper/80 backdrop-blur-sm"><span className="font-bold text-red"><Cooking /></span></div>}
-          {edit ? (
-            <textarea ref={taRef} value={text} onChange={(e) => setText(e.target.value)} rows={Math.max(5, Math.ceil(text.length / 38))}
-              className="w-full resize-none rounded-xl border border-line bg-cream/40 p-3 text-[16px] leading-relaxed outline-none focus:border-red" aria-label={t('your_review')} />
-          ) : (
-            <p className="text-[16px] leading-relaxed" onClick={() => setEdit(true)}>
-              {text === draft.text ? words.map((w, i) => (
-                <motion.span key={`${draft.text.length}-${i}`} initial={{ opacity: 0, filter: 'blur(4px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} transition={{ delay: i * 0.025, duration: 0.25 }}>{w} </motion.span>
-              )) : text}
-            </p>
-          )}
-          <div className="mt-3 flex items-center justify-between text-xs text-brown">
-            <span>{t('edit_hint')}</span>
-            {!edit && <button onClick={() => setEdit(true)} className="inline-flex items-center gap-1 font-bold text-char"><Pencil className="h-3.5 w-3.5" />Edit</button>}
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-2 border-t border-line p-3">
-          <button onClick={onRegen} disabled={busy} className="btn-ghost text-sm"><motion.span animate={busy ? { rotate: 360 } : {}} transition={{ repeat: Infinity, duration: 0.8, ease: 'linear' }}><RefreshCw className="h-4 w-4" /></motion.span>{t('regenerate')}</button>
-          <button onClick={doCopy} className="btn-ghost text-sm">{copy === 'ok' ? <><Check className="h-4 w-4 text-leaf" />{t('copied')}</> : <><Copy className="h-4 w-4" />{t('copy')}</>}</button>
-        </div>
-      </div>
-
-      {copy === 'fail' && <p role="alert" className="mt-2 text-sm font-semibold text-red">{t('copy_fail')}</p>}
-      <motion.button whileTap={{ scale: 0.97 }} onClick={copyOpen} className="btn-red mt-4 w-full sm:py-4 sm:text-lg"><GoogleG />{t('copy_open')}<ExternalLink className="h-4 w-4" /></motion.button>
-      {glMsg && <p role="status" className="mt-2 text-center text-sm font-semibold text-brown">{copy === 'ok' ? `${t('copied')} ` : ''}{t('gl_missing')}</p>}
-      <p className="mt-2 text-center text-xs text-brown">⭐ {t('stars_note')}</p>
-      <button onClick={onBack} className="mx-auto mt-3 flex items-center gap-1 text-sm font-bold text-brown hover:text-char"><ArrowLeft className="h-4 w-4" />{t('step_mood')}</button>
-    </motion.div>
   );
 }
 
