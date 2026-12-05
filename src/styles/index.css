@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
+body { @apply bg-cream text-char font-sans antialiased; text-rendering: optimizeLegibility; }
+:lang(hi) body, [lang='hi'] { font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, sans-serif; }
+:focus-visible { outline: 3px solid #155B9A; outline-offset: 2px; border-radius: 10px; }
+.grain::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .07; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
+.tap { @apply transition-transform active:scale-[.97]; }
+.chip { @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3.5 py-2 text-sm font-semibold text-char tap min-h-[40px]; }
+.chip[aria-pressed='true'] { @apply border-red bg-red text-cream shadow-lift; }
+.chip-bad[aria-pressed='true'] { @apply border-char bg-char text-cream; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3.5 font-bold tap min-h-[48px] disabled:opacity-50 disabled:active:scale-100; }
+.btn-red { @apply btn bg-red text-cream shadow-lift hover:bg-red-deep; }
+.btn-ghost { @apply btn border border-line bg-paper text-char hover:border-red/40; }
+.card { @apply rounded-[20px] bg-paper shadow-card; }
+.h-display { @apply font-display font-extrabold tracking-tight; font-variation-settings: 'opsz' 144; }
+.eyebrow { @apply text-[11px] font-extrabold uppercase tracking-[.18em] text-red; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
