@@ -22,10 +22,10 @@ export function DemoBadge({ className = '' }: { className?: string }) {
 
 export function SectionHead({ eyebrow, title, sub, action }: { eyebrow?: string; title: string; sub?: string; action?: React.ReactNode }) {
   return (
-    <div className="mb-4 flex items-end justify-between gap-4">
+    <div className="mb-3 flex items-end justify-between gap-4 sm:mb-4">
       <div>
         {eyebrow && <div className="eyebrow mb-1.5">{eyebrow}</div>}
-        <h2 className="h-display text-[26px] leading-tight md:text-3xl">{title}</h2>
+        <h2 className="h-display text-[22px] leading-tight sm:text-[26px] md:text-3xl">{title}</h2>
         {sub && <p className="mt-1 text-sm text-brown">{sub}</p>}
       </div>
       {action}

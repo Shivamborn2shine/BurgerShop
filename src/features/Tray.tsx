@@ -17,7 +17,7 @@ export default function Tray() {
 
   return (
     <div className="mx-auto max-w-2xl px-4">
-      <h1 className="h-display text-4xl">{t('tray_title')}</h1>
+      <h1 className="h-display text-[30px] sm:text-4xl">{t('tray_title')}</h1>
       <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-amber/20 px-3 py-1.5 text-sm font-bold text-[#6B3F06]"><Info className="h-4 w-4" />{t('tray_note')}</p>
 
       {!entries.length ? (

@@ -2,7 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light; }
+:root { color-scheme: light only; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
 body { @apply bg-cream text-char font-sans antialiased; text-rendering: optimizeLegibility; }
 :lang(hi) body, [lang='hi'] { font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, sans-serif; }
@@ -12,13 +13,13 @@ body { @apply bg-cream text-char font-sans antialiased; text-rendering: optimize
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
 .tap { @apply transition-transform active:scale-[.97]; }
-.chip { @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3.5 py-2 text-sm font-semibold text-char tap min-h-[40px]; }
+.chip { @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-semibold text-char tap min-h-[36px] sm:px-3.5 sm:py-2 sm:text-sm sm:min-h-[40px]; }
 .chip[aria-pressed='true'] { @apply border-red bg-red text-cream shadow-lift; }
 .chip-bad[aria-pressed='true'] { @apply border-char bg-char text-cream; }
-.btn { @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3.5 font-bold tap min-h-[48px] disabled:opacity-50 disabled:active:scale-100; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-[15px] font-bold tap min-h-[44px] sm:px-5 sm:py-3.5 sm:text-base sm:min-h-[48px] disabled:opacity-50 disabled:active:scale-100; }
 .btn-red { @apply btn bg-red text-cream shadow-lift hover:bg-red-deep; }
 .btn-ghost { @apply btn border border-line bg-paper text-char hover:border-red/40; }
-.card { @apply rounded-[20px] bg-paper shadow-card; }
+.card { @apply rounded-[18px] bg-paper shadow-card sm:rounded-[20px]; }
 .h-display { @apply font-display font-extrabold tracking-tight; font-variation-settings: 'opsz' 144; }
 .eyebrow { @apply text-[11px] font-extrabold uppercase tracking-[.18em] text-red; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }

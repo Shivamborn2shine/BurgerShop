@@ -31,8 +31,8 @@ export default function Craving() {
   return (
     <div className="mx-auto max-w-3xl px-4">
       <div className="relative overflow-hidden rounded-[28px] bg-amber/25 p-6">
-        <motion.div aria-hidden className="absolute -right-6 -top-6 text-[120px] leading-none" animate={{ rotate: [0, 12, -8, 0] }} transition={{ duration: 6, repeat: Infinity }}>🎯</motion.div>
-        <h1 className="h-display relative max-w-[16ch] text-4xl leading-tight">{t('craving_title')}</h1>
+        <motion.div aria-hidden className="absolute -right-6 -top-6 text-[90px] sm:text-[120px] leading-none" animate={{ rotate: [0, 12, -8, 0] }} transition={{ duration: 6, repeat: Infinity }}>🎯</motion.div>
+        <h1 className="h-display relative max-w-[16ch] text-[28px] leading-tight sm:text-4xl">{t('craving_title')}</h1>
         <p className="relative mt-2 max-w-sm text-sm text-brown">{t('craving_sub')}</p>
       </div>
 
@@ -68,7 +68,7 @@ export default function Craving() {
       </div>
 
       <div className="sticky bottom-24 z-20 mt-8 flex gap-2 md:bottom-6">
-        <button onClick={() => setShown(true)} className="btn-red flex-1 text-lg">🎯 {t('show_matches')}</button>
+        <button onClick={() => setShown(true)} className="btn-red flex-1 sm:text-lg">🎯 {t('show_matches')}</button>
         <button onClick={reset} aria-label={t('reset')} className="btn-ghost"><RotateCcw className="h-5 w-5" /></button>
       </div>
 
@@ -92,7 +92,7 @@ export default function Craving() {
                     className="card relative flex items-center gap-3 p-3">
                     <Link to={`/menu/${m.dish.slug}`} className="absolute inset-0" aria-label={tx(m.dish.name, lang)} />
                     <span className="absolute -left-2 -top-2 grid h-7 w-7 place-items-center rounded-full bg-char text-xs font-extrabold text-cream">{i + 1}</span>
-                    <div className={`grid h-24 w-24 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${ART_BG[m.dish.category]}`}><FoodArt art={m.dish.art} className="h-20 w-20" /></div>
+                    <div className={`grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${ART_BG[m.dish.category]}`}><FoodArt art={m.dish.art} className="h-16 w-16" /></div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5"><DietMark diet={m.dish.diet} /><span className="font-bold">{tx(m.dish.name, lang)}</span></div>
                       <div className="mt-1 flex flex-wrap gap-1">

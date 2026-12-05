@@ -44,7 +44,7 @@ export default function App() {
     <div className="min-h-dvh">
       <AnimatePresence>{intro && <Intro onDone={done} />}</AnimatePresence>
       <Header />
-      <main id="main" className="pb-28 md:pb-10">
+      <main id="main" className="pb-24 md:pb-10">
         <Suspense fallback={<div className="mx-auto max-w-5xl px-4 py-10"><div className="h-40 animate-pulse rounded-3xl bg-line/50" /></div>}>
           <Routes>
             <Route path="/" element={<Home />} />

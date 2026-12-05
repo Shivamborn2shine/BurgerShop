@@ -42,13 +42,13 @@ export default function Menu() {
     <div className="mx-auto max-w-6xl px-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pt-2">
         <div>
-          <h1 className="h-display text-4xl">{t('menu_title')}</h1>
+          <h1 className="h-display text-[30px] sm:text-4xl">{t('menu_title')}</h1>
           <DemoBadge className="mt-2" />
         </div>
         <div role="radiogroup" aria-label="View" className="flex rounded-full border border-line bg-paper p-1">
           {([['photo', LayoutGrid, t('photo_view')], ['list', List, t('list_view')]] as const).map(([id, Icon, label]) => (
             <button key={id} role="radio" aria-checked={view === id} onClick={() => setView(id)}
-              className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold ${view === id ? 'text-cream' : 'text-brown'}`}>
+              className={`relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-bold sm:px-3.5 sm:py-2 sm:text-sm ${view === id ? 'text-cream' : 'text-brown'}`}>
               {view === id && <motion.span layoutId="view-pill" className="absolute inset-0 rounded-full bg-char" />}
               <Icon className="relative h-4 w-4" /><span className="relative">{label}</span>
             </button>
@@ -56,12 +56,12 @@ export default function Menu() {
         </div>
       </div>
 
-      <div className="sticky top-16 z-30 -mx-4 mt-4 bg-cream/95 px-4 pb-3 pt-2 backdrop-blur">
+      <div className="sticky top-14 z-30 sm:top-16 -mx-4 mt-4 bg-cream/95 px-4 pb-3 pt-2 backdrop-blur">
         <label className="relative block">
           <span className="sr-only">{t('search_ph')}</span>
           <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-brown" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('search_ph')} type="search"
-            className="h-12 w-full rounded-2xl border border-line bg-paper pl-12 pr-10 text-[16px] outline-none focus:border-red" />
+            className="h-11 w-full rounded-2xl border border-line bg-paper pl-11 pr-10 text-[16px] outline-none focus:border-red" />
           {q && <button onClick={() => setQ('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-brown"><X className="h-4 w-4" /></button>}
         </label>
         <LayoutGroup id="cats">
@@ -96,8 +96,8 @@ export default function Menu() {
       {view === 'photo' ? (
         grouped.map(({ c, items }) => (
           <section key={c.id} className="mt-6">
-            <h2 className="h-display mb-3 text-2xl">{c.emoji} {tx(c.name, lang)}</h2>
-            <div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 lg:grid-cols-3">{items.map((d) => <DishCard key={d.id} dish={d} />)}</div>
+            <h2 className="h-display mb-3 text-xl sm:text-2xl">{c.emoji} {tx(c.name, lang)}</h2>
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">{items.map((d) => <DishCard key={d.id} dish={d} />)}</div>
           </section>
         ))
       ) : (

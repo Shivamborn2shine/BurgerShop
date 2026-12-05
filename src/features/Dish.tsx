@@ -28,7 +28,7 @@ export default function Dish() {
       <div className="grid gap-6 md:grid-cols-2">
         <motion.div layout className={`grain relative overflow-hidden rounded-[28px] bg-gradient-to-br ${ART_BG[dish.category]} ${anat ? 'bg-none !bg-paper shadow-card' : ''}`}>
           {anat ? <div className="p-4"><Anatomy dish={dish} compact /></div> : (
-            <motion.div initial={{ scale: 0.85, rotate: -4, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 140, damping: 14 }} className="aspect-square">
+            <motion.div initial={{ scale: 0.85, rotate: -4, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 140, damping: 14 }} className="aspect-[4/3] sm:aspect-square">
               <FoodArt art={dish.art} className="h-full w-full p-6" title={tx(dish.name, lang)} />
             </motion.div>
           )}
@@ -41,7 +41,7 @@ export default function Dish() {
 
         <div className="flex flex-col">
           <DemoBadge className="self-start" />
-          <div className="mt-3 flex items-start gap-2"><DietMark diet={dish.diet} className="mt-2.5" /><h1 className="h-display text-4xl leading-tight">{tx(dish.name, lang)}</h1></div>
+          <div className="mt-3 flex items-start gap-2"><DietMark diet={dish.diet} className="mt-2.5" /><h1 className="h-display text-[28px] leading-tight sm:text-4xl">{tx(dish.name, lang)}</h1></div>
           <p className="mt-2 text-brown">{tx(dish.desc, lang)}</p>
           <div className="mt-4 flex flex-wrap gap-1.5">
             {dish.tags.map((tg) => <span key={tg} className="rounded-full bg-paper px-3 py-1 text-xs font-bold text-brown ring-1 ring-line">{t(`t_${tg}` as never)}</span>)}
@@ -77,7 +77,7 @@ export default function Dish() {
       {!!more.length && (
         <section className="mt-12">
           <h2 className="h-display mb-4 text-2xl">{tx(cat.name, lang)}</h2>
-          <div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 md:grid-cols-3">{more.map((d) => <DishCard key={d.id} dish={d} />)}</div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">{more.map((d) => <DishCard key={d.id} dish={d} />)}</div>
         </section>
       )}
     </div>

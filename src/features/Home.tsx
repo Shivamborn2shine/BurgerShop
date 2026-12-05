@@ -37,19 +37,19 @@ export default function Home() {
       )}
 
       {/* HERO */}
-      <section className="grain relative mt-1 overflow-hidden rounded-[28px] bg-red-deep px-5 pb-6 pt-7 text-cream md:grid md:grid-cols-2 md:grid-rows-[auto_auto] md:items-center md:gap-x-8 md:px-12 md:py-14">
+      <section className="grain relative mt-1 overflow-hidden rounded-[24px] bg-red-deep px-4 pb-4 pt-5 sm:px-5 sm:pb-6 sm:pt-7 text-cream md:grid md:grid-cols-2 md:grid-rows-[auto_auto] md:items-center md:gap-x-8 md:px-12 md:py-14">
         <div aria-hidden className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-red opacity-80" />
         <div aria-hidden className="absolute -bottom-32 -left-16 h-64 w-64 rounded-full bg-[#A71E2A]" />
         <div className="relative z-10 md:col-start-1 md:row-start-1 md:self-end">
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[.2em] text-amber">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-2.5 py-1 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[.2em] text-amber">
             <Sparkles className="h-3.5 w-3.5" /> Burgers · Momos · More
           </motion.div>
-          <motion.h1 initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="h-display text-[44px] leading-[.95] md:text-7xl">
+          <motion.h1 initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="h-display text-[34px] leading-[.95] sm:text-[44px] md:text-7xl">
             {lang === 'hi' ? <>बढ़िया खाना।<br /><em className="text-amber">बढ़िया मूड।</em></> : <>Good Food.<br /><em className="text-amber">Great Mood.</em></>}
           </motion.h1>
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-3 max-w-sm text-[15px] text-cream/85">{t('hero_sub')}</motion.p>
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-2 max-w-sm text-[13px] text-cream/85 sm:mt-3 sm:text-[15px]">{t('hero_sub')}</motion.p>
         </div>
-        <motion.div className="relative z-10 -mb-2 mt-2 flex h-[210px] items-end justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:h-[400px]"
+        <motion.div className="relative z-10 -mb-1 mt-1 flex h-[150px] items-end sm:h-[210px] justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:h-[400px]"
           initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1, type: 'spring', stiffness: 120 }}>
           <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }} className="h-full">
             <FoodArt art={{ kind: 'burger', patty: 'veg' }} className="h-full drop-shadow-[0_24px_30px_rgba(0,0,0,.35)]" title="Burger illustration" />
@@ -58,10 +58,10 @@ export default function Home() {
             <FoodArt art={{ kind: 'momo', style: 'steamed' }} className="h-full drop-shadow-[0_16px_20px_rgba(0,0,0,.3)]" title="Momos illustration" />
           </motion.div>
         </motion.div>
-        <div className="relative z-10 mt-5 grid grid-cols-2 gap-2.5 md:col-start-1 md:row-start-2 md:mt-8 md:max-w-md md:self-start">
-          <Link to="/menu" className="btn bg-cream text-red-deep shadow-lg hover:bg-paper">{t('cta_menu')}</Link>
-          <Link to="/review" className="btn border-2 border-cream/40 text-cream hover:bg-cream/10">{t('cta_review')}</Link>
-          <Link to="/craving" className="col-span-2 flex items-center justify-between rounded-2xl bg-cream/10 px-4 py-3 font-bold text-cream tap hover:bg-cream/15">
+        <div className="relative z-10 mt-3 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-2.5 md:col-start-1 md:row-start-2 md:mt-8 md:max-w-md md:self-start">
+          <Link to="/menu" className="btn whitespace-nowrap bg-cream text-[14px] text-red-deep shadow-lg hover:bg-paper sm:text-base">{t('cta_menu')}</Link>
+          <Link to="/review" className="btn whitespace-nowrap border-2 border-cream/40 text-[14px] text-cream hover:bg-cream/10 sm:text-base">{t('cta_review')}</Link>
+          <Link to="/craving" className="col-span-2 flex items-center justify-between rounded-2xl bg-cream/10 px-4 py-2.5 text-[14px] font-bold sm:py-3 sm:text-base text-cream tap hover:bg-cream/15">
             <span className="flex items-center gap-2"><span className="text-lg">🎯</span>{t('cta_craving')}</span><ArrowRight className="h-5 w-5" />
           </Link>
         </div>
@@ -77,14 +77,14 @@ export default function Home() {
       </div>
 
       {/* CATEGORIES */}
-      <section className="mt-9">
+      <section className="mt-7 sm:mt-9">
         <SectionHead eyebrow="Menu" title={t('menu_title')} action={<DemoBadge className="hidden sm:inline-flex" />} />
         <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
           {categories.map((c, i) => (
             <motion.div key={c.id} initial={{ opacity: 0, x: 20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }} className="snap-start">
-              <Link to={`/menu?cat=${c.id}`} className={`grain relative flex h-36 w-32 flex-col justify-end overflow-hidden rounded-3xl bg-gradient-to-br ${ART_BG[c.id]} p-3 tap`}>
-                <FoodArt art={CAT_ART[c.id as keyof typeof CAT_ART]} className="absolute -right-3 -top-1 h-24 w-28" />
-                <span className="relative text-sm font-extrabold leading-tight">{tx(c.name, lang)}</span>
+              <Link to={`/menu?cat=${c.id}`} className={`grain relative flex h-28 w-24 flex-col justify-end overflow-hidden rounded-2xl sm:h-36 sm:w-32 sm:rounded-3xl bg-gradient-to-br ${ART_BG[c.id]} p-3 tap`}>
+                <FoodArt art={CAT_ART[c.id as keyof typeof CAT_ART]} className="absolute -right-2 -top-1 h-[72px] w-20 sm:h-24 sm:w-28" />
+                <span className="relative text-[12px] font-extrabold leading-tight sm:text-sm">{tx(c.name, lang)}</span>
               </Link>
             </motion.div>
           ))}
@@ -92,7 +92,7 @@ export default function Home() {
       </section>
 
       {/* FEATURED */}
-      <section className="mt-9">
+      <section className="mt-7 sm:mt-9">
         <SectionHead eyebrow={t('featured_sub')} title={t('featured')} action={<Link to="/menu" className="flex items-center gap-1 text-sm font-bold text-red">{t('nav_menu')} <ArrowRight className="h-4 w-4" /></Link>} />
         <DemoBadge className="mb-3 sm:hidden" />
         <div className="no-scrollbar -mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-4">
@@ -101,15 +101,15 @@ export default function Home() {
       </section>
 
       {/* ANATOMY */}
-      <section className="card mt-7 overflow-hidden p-5 md:p-10">
+      <section className="card mt-6 overflow-hidden p-4 sm:p-5 md:p-10">
         <SectionHead eyebrow="Interactive" title={t('anatomy_title')} sub={t('anatomy_sub')} />
         <Anatomy dish={dishById('b2')!} />
       </section>
 
       {/* REVIEW BAND */}
-      <section className="relative mt-9 overflow-hidden rounded-[28px] bg-char p-6 text-cream md:p-10">
+      <section className="relative mt-7 overflow-hidden rounded-[24px] bg-char p-5 sm:mt-9 sm:p-6 text-cream md:p-10">
         <div className="eyebrow !text-amber">OneScan360 · Review studio</div>
-        <h2 className="h-display mt-2 max-w-md text-3xl leading-tight md:text-4xl">{t('rv_title')}</h2>
+        <h2 className="h-display mt-2 max-w-md text-[26px] leading-tight sm:text-3xl md:text-4xl">{t('rv_title')}</h2>
         <p className="mt-2 max-w-md text-sm text-cream/75">{t('rv_sub')}</p>
         <div className="no-scrollbar -mx-6 mt-5 flex gap-2 overflow-hidden px-6 [mask-image:linear-gradient(90deg,transparent,#000_10%,#000_90%,transparent)]">
           <motion.div className="flex shrink-0 gap-2" animate={{ x: ['0%', '-50%'] }} transition={{ duration: 22, repeat: Infinity, ease: 'linear' }}>
@@ -120,7 +120,7 @@ export default function Home() {
       </section>
 
       {/* GALLERY */}
-      <section className="mt-9">
+      <section className="mt-7 sm:mt-9">
         <SectionHead eyebrow="Gallery" title={t('gallery')} sub="Illustrations · real kitchen photos coming soon" />
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {[dishes[2], dishes[8], dishes[12], dishes[16]].map((d, i) => (
@@ -133,7 +133,7 @@ export default function Home() {
       </section>
 
       {/* VISIT */}
-      <section className="card mt-9 grid gap-4 p-5 md:grid-cols-3 md:p-8">
+      <section className="card mt-7 sm:mt-9 grid gap-4 p-5 md:grid-cols-3 md:p-8">
         <div className="md:col-span-3"><SectionHead eyebrow="Find us" title={t('about')} /></div>
         <div className="flex gap-3"><MapPin className="mt-0.5 h-5 w-5 text-red" /><p className="text-sm">{business.address || <span className="text-brown">{t('info_pending')}</span>}</p></div>
         <div className="flex gap-3"><Clock className="mt-0.5 h-5 w-5 text-red" /><p className="text-sm">{business.hours || <span className="text-brown">—</span>}</p></div>

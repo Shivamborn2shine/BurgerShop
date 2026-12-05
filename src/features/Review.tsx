@@ -60,7 +60,7 @@ export default function Review() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="eyebrow flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />OneScan360 Review Studio</div>
-          <h1 className="h-display mt-1 text-[34px] leading-tight">{t('rv_title')}</h1>
+          <h1 className="h-display mt-1 text-[28px] leading-tight sm:text-[34px]">{t('rv_title')}</h1>
           <p className="mt-1 text-sm text-brown">{t('rv_sub')}</p>
         </div>
       </div>
@@ -87,7 +87,7 @@ export default function Review() {
             initial="in" animate="on" exit="out" transition={{ duration: 0.25, ease: 'easeOut' }}>
             {step === 0 && (
               <section>
-                <h2 className="h-display text-2xl">{t('step_tried')}</h2>
+                <h2 className="h-display text-xl sm:text-2xl">{t('step_tried')}</h2>
                 <p className="text-sm text-brown">{t('step_tried_sub')}</p>
                 {trayDishIds.length > 0 && (
                   <button onClick={() => setDishIds((s) => [...new Set([...s, ...trayDishIds])])} className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber/25 px-3.5 py-2 text-sm font-bold text-[#6B3F06] tap">
@@ -97,15 +97,15 @@ export default function Review() {
                 {categories.map((c) => (
                   <div key={c.id} className="mt-5">
                     <div className="mb-2 text-xs font-extrabold uppercase tracking-wider text-brown">{c.emoji} {tx(c.name, lang)}</div>
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                       {dishes.filter((d) => d.category === c.id).map((d) => {
                         const on = dishIds.includes(d.id);
                         return (
                           <button key={d.id} onClick={() => tog(setDishIds)(d.id)} aria-pressed={on}
-                            className={`relative flex flex-col items-center rounded-2xl border-2 p-2 pb-2.5 text-center transition-all tap ${on ? 'border-red bg-red/5' : 'border-transparent bg-paper shadow-card'}`}>
-                            <div className={`grid h-16 w-full place-items-center rounded-xl bg-gradient-to-br ${ART_BG[d.category]}`}><FoodArt art={d.art} className="h-14 w-14" /></div>
-                            <span className="mt-1.5 line-clamp-2 text-[12px] font-bold leading-tight">{tx(d.name, lang)}</span>
-                            <AnimatePresence>{on && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-red text-cream shadow-lift"><Check className="h-3.5 w-3.5" strokeWidth={3} /></motion.span>}</AnimatePresence>
+                            className={`relative flex flex-col items-center rounded-xl border-2 p-1.5 pb-2 text-center sm:rounded-2xl sm:p-2 transition-all tap ${on ? 'border-red bg-red/5' : 'border-transparent bg-paper shadow-card'}`}>
+                            <div className={`grid h-12 w-full place-items-center rounded-lg bg-gradient-to-br ${ART_BG[d.category]} sm:h-16`}><FoodArt art={d.art} className="h-11 w-11 sm:h-14 sm:w-14" /></div>
+                            <span className="mt-1 line-clamp-2 text-[10.5px] font-bold leading-tight sm:text-[12px]">{tx(d.name, lang)}</span>
+                            <AnimatePresence>{on && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-red text-cream shadow-lift"><Check className="h-3.5 w-3.5" strokeWidth={3} /></motion.span>}</AnimatePresence>
                           </button>
                         );
                       })}
@@ -118,12 +118,12 @@ export default function Review() {
 
             {step === 1 && (
               <section>
-                <h2 className="h-display text-2xl">{t('step_mood')}</h2>
+                <h2 className="h-display text-xl sm:text-2xl">{t('step_mood')}</h2>
                 <div className="mt-3 grid grid-cols-4 gap-2" role="radiogroup">
                   {MOODS.map((m) => (
                     <button key={m} role="radio" aria-checked={mood === m} onClick={() => setMood(mood === m ? null : m)}
                       className={`flex flex-col items-center gap-1 rounded-2xl border-2 px-1 py-3 transition-all tap ${mood === m ? 'border-red bg-red/5' : 'border-transparent bg-paper shadow-card'}`}>
-                      <motion.span animate={mood === m ? { scale: [1, 1.35, 1.15], rotate: [0, -10, 0] } : { scale: 1 }} className="text-3xl">{MOOD_EMOJI[m]}</motion.span>
+                      <motion.span animate={mood === m ? { scale: [1, 1.35, 1.15], rotate: [0, -10, 0] } : { scale: 1 }} className="text-2xl sm:text-3xl">{MOOD_EMOJI[m]}</motion.span>
                       <span className="text-[12px] font-bold leading-tight">{t(`mood_${m}` as Key)}</span>
                     </button>
                   ))}
@@ -185,7 +185,7 @@ export default function Review() {
                 </div>
 
                 {!draft && (
-                  <motion.button whileTap={{ scale: 0.97 }} onClick={() => run(seed)} disabled={busy || !ready} className="btn-red mt-5 w-full py-4 text-lg">
+                  <motion.button whileTap={{ scale: 0.97 }} onClick={() => run(seed)} disabled={busy || !ready} className="btn-red mt-5 w-full sm:py-4 sm:text-lg">
                     {busy ? <Cooking /> : <><Wand2 className="h-5 w-5" />{t('generate')}</>}
                   </motion.button>
                 )}
@@ -243,7 +243,7 @@ function ChipGroup({ title, sub, chips, sel, onTog, lang }: { title: string; sub
 
 function StepNav({ back, next, nextLabel, disabled, hint }: { back?: () => void; next?: () => void; nextLabel?: string; disabled?: boolean; hint?: string }) {
   return (
-    <div className="sticky bottom-[88px] z-20 mt-8 md:bottom-4">
+    <div className="sticky bottom-[72px] z-20 mt-8 md:bottom-4">
       {hint && <p className="mb-2 rounded-xl bg-paper/95 px-3 py-2 text-center text-xs font-semibold text-brown shadow-card">{hint}</p>}
       <div className="flex gap-2">
         {back && <button onClick={back} className="btn-ghost" aria-label="Back"><ArrowLeft className="h-5 w-5" /></button>}
@@ -316,7 +316,7 @@ function ResultCard({ draft, text, setText, busy, onRegen, onBack }: { draft: Dr
       </div>
 
       {copy === 'fail' && <p role="alert" className="mt-2 text-sm font-semibold text-red">{t('copy_fail')}</p>}
-      <motion.button whileTap={{ scale: 0.97 }} onClick={copyOpen} className="btn-red mt-4 w-full py-4 text-lg"><GoogleG />{t('copy_open')}<ExternalLink className="h-4 w-4" /></motion.button>
+      <motion.button whileTap={{ scale: 0.97 }} onClick={copyOpen} className="btn-red mt-4 w-full sm:py-4 sm:text-lg"><GoogleG />{t('copy_open')}<ExternalLink className="h-4 w-4" /></motion.button>
       {glMsg && <p role="status" className="mt-2 text-center text-sm font-semibold text-brown">{copy === 'ok' ? `${t('copied')} ` : ''}{t('gl_missing')}</p>}
       <p className="mt-2 text-center text-xs text-brown">⭐ {t('stars_note')}</p>
       <button onClick={onBack} className="mx-auto mt-3 flex items-center gap-1 text-sm font-bold text-brown hover:text-char"><ArrowLeft className="h-4 w-4" />{t('step_mood')}</button>
