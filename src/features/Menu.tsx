@@ -65,7 +65,7 @@ export default function Menu() {
           {q && <button onClick={() => setQ('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-brown"><X className="h-4 w-4" /></button>}
         </label>
         <LayoutGroup id="cats">
-          <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
+          <div className="hscroll mt-3 flex gap-2 ">
             {[{ id: 'all', label: t('all'), emoji: '✨' }, ...categories.map((c) => ({ id: c.id, label: tx(c.name, lang), emoji: c.emoji }))].map((c) => (
               <button key={c.id} onClick={() => setCat(c.id)} aria-pressed={cat === c.id} className="chip relative shrink-0 !border-transparent !bg-transparent !shadow-none">
                 {cat === c.id ? <motion.span layoutId="cat-pill" className="absolute inset-0 rounded-full bg-red" /> : <span className="absolute inset-0 rounded-full border border-line bg-paper" />}
@@ -74,7 +74,7 @@ export default function Menu() {
             ))}
           </div>
         </LayoutGroup>
-        <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto text-sm">
+        <div className="hscroll mt-2 flex gap-2  text-sm">
           {(['all', 'veg', 'nonveg'] as DietF[]).map((d) => (
             <button key={d} onClick={() => setDiet(d)} aria-pressed={diet === d} className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold ${diet === d ? 'bg-char text-cream' : 'text-brown'}`}>
               {d !== 'all' && <DietMark diet={d} />}{d === 'all' ? t('all') : t(d)}

@@ -36,8 +36,8 @@ export function DishCard({ dish, wide }: { dish: Dish; wide?: boolean }) {
   const minP = Math.min(...(avail.length ? avail : dish.variants).map((v) => v.pricePaise));
   const name = tx(dish.name, lang);
   return (
-    <motion.article layout initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }}
-      className={`card group relative flex flex-col overflow-hidden ${wide ? 'w-[190px] shrink-0 snap-start sm:w-[260px]' : ''}`}>
+    <motion.article {...(wide ? {} : { initial: { opacity: 0 }, whileInView: { opacity: 1 }, viewport: { once: true } })}
+      className={`card group relative flex flex-col overflow-hidden ${wide ? 'w-[190px] shrink-0 sm:w-[260px]' : ''}`}>
       <Link to={`/menu/${dish.slug}`} className="absolute inset-0 z-10" aria-label={`${name} — ${t('view_details')}`} />
       <div className={`relative aspect-[4/3] bg-gradient-to-br ${ART_BG[dish.category]} grain`}>
         <FoodArt art={dish.art} title={name} className="absolute inset-0 m-auto h-[86%] w-[86%] transition-transform duration-500 group-hover:-rotate-2 group-hover:scale-105" />

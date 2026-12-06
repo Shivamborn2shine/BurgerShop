@@ -84,7 +84,7 @@ function Burger({ patty, spicy }: { patty: string; spicy?: boolean }) {
 }
 
 const MOMO_FILL: Record<string, [string, string]> = { steamed: ['#FBF3E4', '#E3D3B8'], fried: ['#EDB55E', '#C9862E'], kurkure: ['#DC9238', '#A7631C'], tandoori: ['#D46A3A', '#9D3C1C'] };
-function Dumpling({ x, y, s = 1, style }: { x: number; y: number; s?: number; style: string }) {
+export function Dumpling({ x, y, s = 1, style }: { x: number; y: number; s?: number; style: string }) {
   const [f, st] = MOMO_FILL[style];
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
@@ -142,7 +142,7 @@ function Wrap() {
   );
 }
 
-function Sandwich() {
+export function Sandwich() {
   return (
     <g>
       <ellipse cx="120" cy="200" rx="92" ry="8" fill="#000" opacity=".1" />

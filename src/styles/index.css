@@ -10,6 +10,8 @@ body { @apply bg-cream text-char font-sans antialiased; text-rendering: optimize
 :focus-visible { outline: 3px solid #155B9A; outline-offset: 2px; border-radius: 10px; }
 .grain::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .07; mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.hscroll { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; scrollbar-width: none; }
+.hscroll::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
 .tap { @apply transition-transform active:scale-[.97]; }

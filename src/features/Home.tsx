@@ -9,6 +9,16 @@ import { DishCard } from '../components/DishCard';
 import { Anatomy } from '../components/Anatomy';
 import { DemoBadge, SectionHead } from '../components/bits';
 import { getTable } from '../lib/table';
+import { HeroKitchen } from '../components/HeroKitchen';
+import { Chili, Leaf, Cheese, Crunch, Steam } from '../components/CravingIcons';
+
+const FLOATERS = [
+  { C: Chili, cls: 'right-[8%] top-[34%] h-9 w-9 md:right-[46%] md:top-[12%]', d: 5, delay: 0 },
+  { C: Leaf, cls: 'left-[4%] top-[52%] h-8 w-8 md:left-[40%] md:top-[70%]', d: 6, delay: 0.8 },
+  { C: Cheese, cls: 'right-[4%] top-[60%] h-8 w-8 md:right-[6%] md:top-[18%]', d: 5.5, delay: 1.6 },
+  { C: Crunch, cls: 'left-[38%] top-[44%] h-6 w-6 md:left-[52%] md:top-[82%]', d: 4.5, delay: 2.2 },
+  { C: Steam, cls: 'right-[30%] top-[6%] hidden h-9 w-9 md:block', d: 6.5, delay: 1.1 },
+];
 import { GOOD } from '../data/reviewChips';
 
 const CAT_ART = { burgers: dishes[0].art, momos: dishes[4].art, sides: dishes[11].art, wraps: dishes[13].art, shakes: dishes[15].art } as const;
@@ -40,6 +50,13 @@ export default function Home() {
       <section className="grain relative mt-1 overflow-hidden rounded-[24px] bg-red-deep px-4 pb-4 pt-5 sm:px-5 sm:pb-6 sm:pt-7 text-cream md:grid md:grid-cols-2 md:grid-rows-[auto_auto] md:items-center md:gap-x-8 md:px-12 md:py-14">
         <div aria-hidden className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-red opacity-80" />
         <div aria-hidden className="absolute -bottom-32 -left-16 h-64 w-64 rounded-full bg-[#A71E2A]" />
+        {FLOATERS.map(({ C, cls, d, delay }, k) => (
+          <motion.div key={k} aria-hidden className={`pointer-events-none absolute opacity-30 ${cls}`}
+            initial={{ opacity: 0 }} animate={{ opacity: 0.3, y: [0, -14, 0], rotate: [0, k % 2 ? 12 : -12, 0] }}
+            transition={{ opacity: { delay: 0.6 + delay, duration: 1 }, y: { duration: d, repeat: Infinity, ease: 'easeInOut', delay }, rotate: { duration: d * 1.3, repeat: Infinity, ease: 'easeInOut', delay } }}>
+            <C className="h-full w-full" />
+          </motion.div>
+        ))}
         <div className="relative z-10 md:col-start-1 md:row-start-1 md:self-end">
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-2.5 py-1 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[.2em] text-amber">
             <Sparkles className="h-3.5 w-3.5" /> Burgers · Momos · More
@@ -49,14 +66,9 @@ export default function Home() {
           </motion.h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-2 max-w-sm text-[13px] text-cream/85 sm:mt-3 sm:text-[15px]">{t('hero_sub')}</motion.p>
         </div>
-        <motion.div className="relative z-10 -mb-1 mt-1 flex h-[150px] items-end sm:h-[210px] justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:h-[400px]"
-          initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1, type: 'spring', stiffness: 120 }}>
-          <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }} className="h-full">
-            <FoodArt art={{ kind: 'burger', patty: 'veg' }} className="h-full drop-shadow-[0_24px_30px_rgba(0,0,0,.35)]" title="Burger illustration" />
-          </motion.div>
-          <motion.div animate={{ y: [0, 6, 0], rotate: [0, -3, 0] }} transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut', delay: 0.6 }} className="absolute -right-2 bottom-0 h-[44%] md:right-4">
-            <FoodArt art={{ kind: 'momo', style: 'steamed' }} className="h-full drop-shadow-[0_16px_20px_rgba(0,0,0,.3)]" title="Momos illustration" />
-          </motion.div>
+        <motion.div className="relative z-10 -mx-2 mt-2 h-[210px] sm:h-[270px] md:col-start-2 md:row-span-2 md:row-start-1 md:mx-0 md:h-[420px]"
+          initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1, type: 'spring', stiffness: 120 }}>
+          <HeroKitchen className="h-full w-full" />
         </motion.div>
         <div className="relative z-10 mt-3 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-2.5 md:col-start-1 md:row-start-2 md:mt-8 md:max-w-md md:self-start">
           <Link to="/menu" className="btn whitespace-nowrap bg-cream text-[14px] text-red-deep shadow-lg hover:bg-paper sm:text-base">{t('cta_menu')}</Link>
@@ -68,7 +80,7 @@ export default function Home() {
       </section>
 
       {/* QUICK ACTIONS */}
-      <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4">
+      <div className="hscroll -mx-4 mt-4 flex gap-2  px-4">
         {quick.map(({ label, Icon, href }) => (
           <a key={label} href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" className="chip shrink-0"><Icon className="h-4 w-4 text-red" />{label}</a>
         ))}
@@ -79,14 +91,14 @@ export default function Home() {
       {/* CATEGORIES */}
       <section className="mt-7 sm:mt-9">
         <SectionHead eyebrow="Menu" title={t('menu_title')} action={<DemoBadge className="hidden sm:inline-flex" />} />
-        <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
-          {categories.map((c, i) => (
-            <motion.div key={c.id} initial={{ opacity: 0, x: 20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }} className="snap-start">
-              <Link to={`/menu?cat=${c.id}`} className={`grain relative flex h-28 w-24 flex-col justify-end overflow-hidden rounded-2xl sm:h-36 sm:w-32 sm:rounded-3xl bg-gradient-to-br ${ART_BG[c.id]} p-3 tap`}>
+        <div className="hscroll -mx-4 flex gap-3 px-4 pb-2">
+          {categories.map((c) => (
+            <div key={c.id} className="shrink-0">
+              <Link to={`/menu?cat=${c.id}`} className={`grain relative flex h-28 w-24 flex-col justify-end overflow-hidden rounded-2xl sm:h-36 sm:w-32 sm:rounded-3xl bg-gradient-to-br ${ART_BG[c.id]} p-3`}>
                 <FoodArt art={CAT_ART[c.id as keyof typeof CAT_ART]} className="absolute -right-2 -top-1 h-[72px] w-20 sm:h-24 sm:w-28" />
                 <span className="relative text-[12px] font-extrabold leading-tight sm:text-sm">{tx(c.name, lang)}</span>
               </Link>
-            </motion.div>
+            </div>
           ))}
         </div>
       </section>
@@ -95,7 +107,7 @@ export default function Home() {
       <section className="mt-7 sm:mt-9">
         <SectionHead eyebrow={t('featured_sub')} title={t('featured')} action={<Link to="/menu" className="flex items-center gap-1 text-sm font-bold text-red">{t('nav_menu')} <ArrowRight className="h-4 w-4" /></Link>} />
         <DemoBadge className="mb-3 sm:hidden" />
-        <div className="no-scrollbar -mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-4">
+        <div className="hscroll -mx-4 flex gap-3 px-4 pb-4 sm:gap-4">
           {featured.map((d) => <DishCard key={d.id} dish={d} wide />)}
         </div>
       </section>
