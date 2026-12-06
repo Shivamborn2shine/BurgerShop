@@ -1,8 +1,8 @@
-import type { Art } from '../data/menu';
+import type { Art, BowlFill } from '../data/menu';
 
 /* Stylised brand illustrations — NOT photos of actual dishes. */
 
-const PATTY: Record<string, string> = { veg: '#7A4A22', paneer: '#E9B865', chicken: '#B9692B', double: '#5A2D1C' };
+const PATTY: Record<string, string> = { veg: '#7A4A22', paneer: '#E9B865', chicken: '#B9692B', double: '#5A2D1C', cheese: '#7A4A22' };
 
 export const BURGER_LAYERS = ['bunBottom', 'sauce', 'patty', 'cheese', 'tomato', 'lettuce', 'bunTop'] as const;
 export type BurgerLayer = (typeof BURGER_LAYERS)[number];
@@ -70,7 +70,9 @@ export function ArtDefs() {
 }
 
 function Burger({ patty, spicy }: { patty: string; spicy?: boolean }) {
-  const stack: [BurgerLayer, number][] = patty === 'double'
+  const stack: [BurgerLayer, number][] = patty === 'cheese'
+    ? [['bunBottom', 0], ['sauce', 0], ['patty', 0], ['cheese', 0], ['cheese', -7], ['tomato', -8], ['lettuce', -8], ['bunTop', -8]]
+    : patty === 'double'
     ? [['bunBottom', 0], ['sauce', 0], ['patty', 0], ['cheese', 0], ['patty', -24], ['cheese', -24], ['tomato', -24], ['lettuce', -24], ['bunTop', -24]]
     : BURGER_LAYERS.map((l) => [l, 0]);
   return (
@@ -83,7 +85,7 @@ function Burger({ patty, spicy }: { patty: string; spicy?: boolean }) {
   );
 }
 
-const MOMO_FILL: Record<string, [string, string]> = { steamed: ['#FBF3E4', '#E3D3B8'], fried: ['#EDB55E', '#C9862E'], kurkure: ['#DC9238', '#A7631C'], tandoori: ['#D46A3A', '#9D3C1C'] };
+const MOMO_FILL: Record<string, [string, string]> = { steamed: ['#FBF3E4', '#E3D3B8'], gravy: ['#FBF3E4', '#E3D3B8'], butter: ['#F8EBC8', '#DCC48E'], fried: ['#EDB55E', '#C9862E'], peri: ['#EDB55E', '#C9862E'], kurkure: ['#DC9238', '#A7631C'], tandoori: ['#D46A3A', '#9D3C1C'] };
 export function Dumpling({ x, y, s = 1, style }: { x: number; y: number; s?: number; style: string }) {
   const [f, st] = MOMO_FILL[style];
   return (
@@ -91,7 +93,9 @@ export function Dumpling({ x, y, s = 1, style }: { x: number; y: number; s?: num
       <path d="M-30 12 C-32 -10 -14 -26 0 -30 C14 -26 32 -10 30 12 Q0 22 -30 12Z" fill={f} stroke={st} strokeWidth="2" />
       {[-18, -9, 0, 9, 18].map((dx) => <path key={dx} d={`M${dx * 1.1} 8 Q${dx * 0.5} -12 0 -28`} stroke={st} strokeWidth="1.6" fill="none" opacity=".8" />)}
       <path d="M-4 -30 Q0 -38 5 -31" stroke={st} strokeWidth="2.4" fill="none" strokeLinecap="round" />
-      <ellipse cx="-12" cy="-6" rx="5" ry="9" fill="#fff" opacity={style === 'steamed' ? 0.5 : 0.2} transform="rotate(25 -12 -6)" />
+      <ellipse cx="-12" cy="-6" rx="5" ry="9" fill="#fff" opacity={style === 'steamed' || style === 'gravy' ? 0.5 : style === 'butter' ? 0.7 : 0.2} transform="rotate(25 -12 -6)" />
+      {style === 'butter' && <path d="M-22 4 Q-8 -4 6 2 T26 0" stroke="#F6C445" strokeWidth="3.5" strokeLinecap="round" fill="none" opacity=".85" />}
+      {style === 'peri' && [[-14, -2], [-4, -14], [8, -4], [16, 4], [-18, 8], [2, 6], [12, -16], [-8, 0]].map(([a, b], i) => <circle key={i} cx={a} cy={b} r="1.7" fill="#C92B1C" />)}
       {style === 'kurkure' && [[-14, 0], [-4, -12], [8, -2], [16, 6], [-20, 8], [2, 8], [12, -14]].map(([a, b], i) => <rect key={i} x={a} y={b} width="4" height="3" rx="1" fill="#F7D28C" transform={`rotate(${i * 30} ${a} ${b})`} />)}
       {style === 'tandoori' && [[-12, -4], [6, -10], [14, 4], [-4, 6]].map(([a, b], i) => <path key={i} d={`M${a} ${b} l8 -3`} stroke="#4A1A0C" strokeWidth="2.5" strokeLinecap="round" opacity=".7" />)}
     </g>
@@ -102,9 +106,10 @@ function Momo({ style }: { style: string }) {
     <g>
       <ellipse cx="120" cy="170" rx="104" ry="34" fill="#F4EDE2" stroke="#E2D4C2" strokeWidth="2" />
       <ellipse cx="120" cy="166" rx="88" ry="24" fill="#FFFDF8" />
+      {style === 'gravy' && <path d="M44 166 Q60 140 120 142 Q182 140 196 166 Q170 188 120 188 Q66 188 44 166Z" fill="#F4EAD2" stroke="#E6D6B2" strokeWidth="2" />}
       <g><ellipse cx="190" cy="150" rx="22" ry="10" fill="#7E1A12" /><ellipse cx="190" cy="148" rx="18" ry="7" fill="#D7381F" /><circle cx="184" cy="147" r="1.6" fill="#F7B26B" /><circle cx="194" cy="149" r="1.4" fill="#F7B26B" /></g>
       <Dumpling x={80} y={150} style={style} /><Dumpling x={126} y={156} s={1.08} style={style} /><Dumpling x={102} y={128} s={0.92} style={style} /><Dumpling x={146} y={128} s={0.88} style={style} />
-      {style === 'steamed' && <g stroke="#B79F86" strokeWidth="2.4" fill="none" strokeLinecap="round" opacity=".45"><path d="M92 88 q-8 -10 0 -20 q8 -10 0 -20" /><path d="M124 92 q-8 -10 0 -20 q8 -10 0 -20" /><path d="M156 96 q-8 -10 0 -20" /></g>}
+      {(style === 'steamed' || style === 'butter' || style === 'gravy') && <g stroke="#B79F86" strokeWidth="2.4" fill="none" strokeLinecap="round" opacity=".45"><path d="M92 88 q-8 -10 0 -20 q8 -10 0 -20" /><path d="M124 92 q-8 -10 0 -20 q8 -10 0 -20" /><path d="M156 96 q-8 -10 0 -20" /></g>}
     </g>
   );
 }
@@ -116,7 +121,8 @@ function Fries({ style }: { style: string }) {
       <ellipse cx="120" cy="212" rx="70" ry="7" fill="#000" opacity=".1" />
       {sticks.map(([x, r], i) => (
         <g key={i} transform={`rotate(${r} ${x} 120)`}>
-          <rect x={x - 6} y={46 + (i % 4) * 10} width="12" height="110" rx="3" fill={i % 3 ? '#F7C548' : '#F2B530'} stroke="#D9951A" strokeWidth="1.2" />
+          <rect x={x - 6} y={46 + (i % 4) * 10} width="12" height="110" rx="3" fill={style === 'honey' ? (i % 3 ? '#E9A23B' : '#D98A2B') : i % 3 ? '#F7C548' : '#F2B530'} stroke={style === 'honey' ? '#B76A1A' : '#D9951A'} strokeWidth="1.2" />
+          {style === 'honey' && <><circle cx={x} cy={60 + (i % 4) * 10} r="1.4" fill="#fff" /><rect x={x - 3} y={74 + (i % 4) * 10} width="5" height="2" rx="1" fill="#C92B1C" /></>}
           {style === 'peri' && <><circle cx={x - 1} cy={62 + (i % 4) * 10} r="1.8" fill="#C92B1C" /><circle cx={x + 2} cy={76 + (i % 4) * 10} r="1.5" fill="#C92B1C" /></>}
         </g>
       ))}
@@ -155,7 +161,7 @@ export function Sandwich() {
   );
 }
 
-const SHAKE: Record<string, [string, string]> = { coffee: ['#A9744A', '#7B4E2C'], oreo: ['#D8D2CC', '#3A2E2A'], strawberry: ['#F4A3B4', '#D9637F'] };
+const SHAKE: Record<string, [string, string]> = { coffee: ['#A9744A', '#7B4E2C'], hazelnut: ['#9C6640', '#6B3F22'], vanillacoffee: ['#C9A37C', '#8B6A48'], vanilla: ['#F6E9C8', '#D9C59B'], oreo: ['#D8D2CC', '#3A2E2A'], strawberry: ['#F4A3B4', '#D9637F'] };
 function Shake({ flavour }: { flavour: string }) {
   const [c, d] = SHAKE[flavour];
   return (
@@ -167,9 +173,123 @@ function Shake({ flavour }: { flavour: string }) {
       <path d="M72 82 Q76 52 104 58 Q112 40 132 48 Q156 42 162 64 Q178 70 168 84Z" fill="#FFFDF8" stroke="#EADFCF" strokeWidth="2" />
       <path d="M70 84 H170 L158 204 Q157 210 150 210 H90 Q83 210 82 204 Z" fill={c} />
       {flavour === 'oreo' && [[96, 110], [130, 126], [110, 150], [142, 168], [100, 184], [124, 100], [146, 140]].map(([x, y], i) => <rect key={i} x={x} y={y} width="8" height="6" rx="1.5" fill={d} transform={`rotate(${i * 25} ${x} ${y})`} />)}
-      {flavour === 'coffee' && <path d="M78 104 Q120 116 162 104" stroke={d} strokeWidth="5" fill="none" opacity=".6" />}
+      {(flavour === 'coffee' || flavour === 'hazelnut' || flavour === 'vanillacoffee') && <path d="M78 104 Q120 116 162 104" stroke={d} strokeWidth="5" fill="none" opacity=".6" />}
       {flavour === 'strawberry' && <circle cx="120" cy="54" r="9" fill="#C21E3A" />}
+      {flavour === 'hazelnut' && [[112, 50], [126, 46], [138, 54]].map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx="5" ry="4" fill="#8B5A2B" />)}
+      {flavour === 'vanilla' && <path d="M104 52 q16 -8 32 0" stroke="#3A2A1A" strokeWidth="2.5" strokeLinecap="round" fill="none" />}
       <path d="M70 84 H170 L158 204 Q157 210 150 210 H90 Q83 210 82 204 Z" fill="url(#hh-glass)" stroke="#fff" strokeOpacity=".7" strokeWidth="2" />
+    </g>
+  );
+}
+
+
+/* ---------- bowls: noodles, rice, maggi, soup, chole, paneer, pasta, dahi ---------- */
+const NOODLE_PATHS = Array.from({ length: 12 }, (_, k) => {
+  const x = 52 + (k % 4) * 30 + (k % 3) * 4, y = 92 + Math.floor(k / 4) * 9;
+  return `M${x} ${y} q8 -9 16 0 t16 0 t14 -1`;
+});
+const BOWL_BASE: Record<BowlFill, string> = {
+  noodles: '#E9B865', chilligarlic: '#E0A050', friedrice: '#F3E1B0', maggi: '#F2C14E', cheesemaggi: '#F2C14E', soup: '#D9822B', noodlesoup: '#E3A04A',
+  chole: '#9A4A1E', paneerrice: '#E0702A', pastawhite: '#F5E6C4', pastared: '#D8452A', dahi: '#FBF7EE',
+};
+function Bowl({ fill }: { fill: BowlFill }) {
+  const liquid = fill === 'soup' || fill === 'noodlesoup' || fill === 'dahi';
+  const withRice = fill === 'chole' || fill === 'paneerrice';
+  const noodles = fill === 'noodles' || fill === 'chilligarlic' || fill === 'maggi' || fill === 'cheesemaggi' || fill === 'noodlesoup';
+  return (
+    <g>
+      <ellipse cx="120" cy="204" rx="78" ry="8" fill="#000" opacity=".1" />
+      <path d="M24 104 H216 Q212 176 150 198 H90 Q28 176 24 104Z" fill="#FFFCF6" stroke="#E6D8CA" strokeWidth="2" />
+      <path d="M34 140 Q120 160 206 140" stroke="#B9232F" strokeWidth="7" fill="none" opacity=".9" />
+      <ellipse cx="120" cy="104" rx="96" ry="18" fill="#F1E6D6" />
+      {liquid ? (
+        <ellipse cx="120" cy="106" rx="86" ry="14" fill={BOWL_BASE[fill]} />
+      ) : (
+        <path d={withRice ? 'M34 106 Q70 70 120 76 Q170 70 206 106 Q120 122 34 106Z' : 'M34 106 Q60 58 120 62 Q180 58 206 106 Q120 124 34 106Z'} fill={BOWL_BASE[fill]} />
+      )}
+      {withRice && <>
+        <path d="M120 106 Q130 70 170 72 Q200 80 206 106 Q160 118 120 106Z" fill="#FBF8F0" />
+        {[[140, 86], [156, 80], [172, 88], [186, 96], [150, 98], [166, 100]].map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx="4" ry="1.8" fill="#E9E1CE" transform={`rotate(${i * 30} ${x} ${y})`} />)}
+      </>}
+      {fill === 'chole' && [[56, 96], [70, 88], [84, 96], [96, 86], [64, 100], [90, 100], [104, 96]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="5" fill="#D9A25C" stroke="#8A4A1A" strokeWidth="1" />)}
+      {fill === 'paneerrice' && [[54, 94], [74, 86], [92, 96], [66, 100], [100, 86]].map(([x, y], i) => <rect key={i} x={x} y={y} width="11" height="9" rx="2" fill="#FFF6E2" stroke="#E7C98E" strokeWidth="1" transform={`rotate(${i * 18} ${x} ${y})`} />)}
+      {noodles && NOODLE_PATHS.map((d, i) => <path key={i} d={fill === 'noodlesoup' ? d.replace(/M(\d+) (\d+)/, (_m, a, b) => `M${a} ${+b + 12}`) : d} stroke={fill === 'maggi' || fill === 'cheesemaggi' ? '#E0A92B' : '#C98A36'} strokeWidth="3.5" strokeLinecap="round" fill="none" />)}
+      {(fill === 'noodles' || fill === 'chilligarlic' || fill === 'friedrice' || fill === 'soup' || fill === 'noodlesoup' || fill === 'maggi') &&
+        [[66, 88, '#5DAA3A'], [96, 80, '#E0702A'], [130, 84, '#5DAA3A'], [158, 90, '#D8352A'], [180, 96, '#E0702A'], [112, 98, '#9B2C6D']].map(([x, y, c], i) => <rect key={i} x={x as number} y={(y as number) + (liquid ? 14 : 0)} width="9" height="4" rx="2" fill={c as string} transform={`rotate(${i * 40} ${x} ${y})`} />)}
+      {fill === 'friedrice' && Array.from({ length: 22 }, (_, i) => <ellipse key={i} cx={52 + (i * 37) % 140} cy={76 + (i * 13) % 26} rx="4" ry="1.8" fill="#FFF8E6" transform={`rotate(${i * 25} ${52 + (i * 37) % 140} ${76 + (i * 13) % 26})`} />)}
+      {fill === 'chilligarlic' && [[70, 80], [104, 74], [140, 78], [170, 86]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.4" fill="#C92B1C" />)}
+      {fill === 'cheesemaggi' && <path d="M48 90 Q70 78 92 88 T136 84 T188 90 L184 98 Q170 106 162 96 Q148 108 136 96 Q118 110 108 96 Q92 106 80 96 Q64 106 52 98Z" fill="#FBE28A" />}
+      {(fill === 'pastawhite' || fill === 'pastared') && Array.from({ length: 12 }, (_, i) => {
+        const x = 52 + (i * 41) % 132, y = 74 + (i * 17) % 26;
+        return <rect key={i} x={x} y={y} width="16" height="7" rx="2" fill={fill === 'pastawhite' ? '#F2C46E' : '#F0B85C'} stroke="#C98A36" strokeWidth="1" transform={`rotate(${(i * 47) % 180} ${x + 8} ${y + 3})`} />;
+      })}
+      {(fill === 'pastawhite' || fill === 'pastared') && [[80, 72], [128, 70], [160, 84], [100, 94]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.2" fill="#3E8A2A" />)}
+      {fill === 'dahi' && <path d="M84 106 q18 -10 36 0 t36 0" stroke="#EDE3CF" strokeWidth="3" fill="none" />}
+      {(noodles && fill !== 'noodlesoup') && <g><path d="M200 30 L132 96" stroke="#8B5520" strokeWidth="5" strokeLinecap="round" /><path d="M212 36 L140 100" stroke="#A86A2C" strokeWidth="5" strokeLinecap="round" /></g>}
+      {liquid && fill !== 'dahi' && <g stroke="#B79F86" strokeWidth="2.6" fill="none" strokeLinecap="round" opacity=".5"><path d="M96 70 q-7 -10 0 -20 q7 -10 0 -20" /><path d="M140 66 q-7 -10 0 -20 q7 -10 0 -20" /></g>}
+    </g>
+  );
+}
+
+/* ---------- thali ---------- */
+function Thali({ paneer }: { paneer?: boolean }) {
+  return (
+    <g>
+      <ellipse cx="120" cy="190" rx="108" ry="12" fill="#000" opacity=".1" />
+      <ellipse cx="120" cy="150" rx="110" ry="46" fill="#C9CDD1" />
+      <ellipse cx="120" cy="146" rx="100" ry="40" fill="#E3E6E9" />
+      <path d="M40 130 Q120 104 200 130" stroke="#fff" strokeWidth="3" fill="none" opacity=".7" />
+      {[[62, 128, '#F2B530'], [100, 118, paneer ? '#E0702A' : '#C97A2C'], [140, 118, '#FBF7EE']].map(([x, y, c], i) => (
+        <g key={i}><ellipse cx={x as number} cy={(y as number) + 6} rx="20" ry="9" fill="#AEB3B8" /><ellipse cx={x as number} cy={y as number} rx="20" ry="8" fill="#D4D8DC" /><ellipse cx={x as number} cy={y as number} rx="16" ry="6" fill={c as string} /></g>
+      ))}
+      {paneer && [[94, 116], [104, 119]].map(([x, y], i) => <rect key={i} x={x} y={y} width="6" height="5" rx="1" fill="#FFF6E2" />)}
+      <path d="M150 160 Q160 140 182 142 Q200 146 196 164 Q176 172 150 160Z" fill="#FBF8F0" />
+      <g><ellipse cx="80" cy="160" rx="28" ry="12" fill="#E2B572" /><ellipse cx="84" cy="154" rx="28" ry="12" fill="#EBC283" />{[[74, 152], [90, 156], [82, 150]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2" fill="#B8803A" />)}</g>
+      <g>{[[190, 120, '#5DAA3A'], [180, 128, '#D8352A'], [196, 130, '#F4E3B8']].map(([x, y, c], i) => <ellipse key={i} cx={x as number} cy={y as number} rx="7" ry="4" fill={c as string} />)}</g>
+    </g>
+  );
+}
+
+/* ---------- paratha ---------- */
+const PARATHA_SPECK: Record<string, string> = { aalu: '#E9B44C', pyaaz: '#9B2C6D', paneer: '#FFF8E6', lachha: '#B8803A' };
+function Paratha({ style }: { style: string }) {
+  return (
+    <g>
+      <ellipse cx="120" cy="196" rx="104" ry="10" fill="#000" opacity=".1" />
+      <ellipse cx="110" cy="170" rx="96" ry="26" fill="#F4EDE2" stroke="#E2D4C2" strokeWidth="2" />
+      {[0, 1, 2].map((k) => (
+        <g key={k} transform={`translate(${k * 4} ${-k * 10})`}>
+          <ellipse cx="104" cy="160" rx="72" ry="22" fill="#D79B4E" />
+          <ellipse cx="104" cy="156" rx="72" ry="22" fill="#E8B566" />
+        </g>
+      ))}
+      <g transform="translate(8 -20)">
+        {style === 'lachha'
+          ? [56, 42, 28, 14].map((r) => <ellipse key={r} cx="104" cy="156" rx={r} ry={r * 0.3} stroke="#C98A3A" strokeWidth="2" fill="none" />)
+          : [[70, 150], [90, 160], [112, 148], [130, 162], [146, 152], [84, 146], [122, 158]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="3" fill={i % 2 ? '#A8632A' : PARATHA_SPECK[style]} />)}
+        <rect x="96" y="140" width="18" height="12" rx="3" fill="#FFE58A" stroke="#E9C24A" />
+      </g>
+      <g><ellipse cx="200" cy="168" rx="26" ry="10" fill="#E6D8CA" /><path d="M174 160 Q176 186 200 188 Q224 186 226 160Z" fill="#FFFCF6" stroke="#E6D8CA" strokeWidth="2" /><ellipse cx="200" cy="160" rx="24" ry="8" fill="#FBF7EE" /></g>
+    </g>
+  );
+}
+
+/* ---------- cups: chai, masala chai, coffee ---------- */
+const CUP: Record<string, string> = { chai: '#C08A54', masala: '#B07444', coffee: '#6B3E26' };
+function Cup({ drink }: { drink: string }) {
+  return (
+    <g>
+      <ellipse cx="120" cy="196" rx="92" ry="10" fill="#000" opacity=".1" />
+      <ellipse cx="120" cy="184" rx="88" ry="18" fill="#FFFCF6" stroke="#E6D8CA" strokeWidth="2" />
+      <ellipse cx="120" cy="180" rx="56" ry="10" fill="#F1E6D6" />
+      <path d="M172 112 q34 0 34 26 t-34 26" stroke="#FFFCF6" strokeWidth="11" fill="none" />
+      <path d="M172 112 q34 0 34 26 t-34 26" stroke="#E6D8CA" strokeWidth="2" fill="none" />
+      <path d="M58 92 H182 L170 168 Q168 180 150 180 H90 Q72 180 70 168Z" fill="#FFFCF6" stroke="#E6D8CA" strokeWidth="2" />
+      <path d="M62 116 H178" stroke="#B9232F" strokeWidth="6" />
+      <ellipse cx="120" cy="92" rx="62" ry="12" fill={CUP[drink]} />
+      {drink === 'coffee' && <ellipse cx="120" cy="92" rx="34" ry="6" fill="#C89B72" opacity=".8" />}
+      {drink === 'masala' && [[100, 90], [124, 94], [140, 89]].map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx="3" ry="2" fill="#5E8A3A" />)}
+      <g stroke="#B79F86" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".55"><path d="M100 66 q-8 -11 0 -22 q8 -11 0 -22" /><path d="M126 60 q-8 -11 0 -22 q8 -11 0 -22" /><path d="M150 66 q-8 -11 0 -22" /></g>
     </g>
   );
 }
@@ -184,10 +304,15 @@ export function FoodArt({ art, className, title }: { art: Art; className?: strin
       {art.kind === 'wrap' && <Wrap />}
       {art.kind === 'sandwich' && <Sandwich />}
       {art.kind === 'shake' && <Shake flavour={art.flavour} />}
+      {art.kind === 'bowl' && <Bowl fill={art.fill} />}
+      {art.kind === 'thali' && <Thali paneer={art.paneer} />}
+      {art.kind === 'paratha' && <Paratha style={art.style} />}
+      {art.kind === 'cup' && <Cup drink={art.drink} />}
     </svg>
   );
 }
 
 export const ART_BG: Record<string, string> = {
-  burgers: 'from-[#FDE3CF] to-[#F8C9A8]', momos: 'from-[#F6EEDF] to-[#EAD9BE]', sides: 'from-[#FFF0C9] to-[#F9D98A]', wraps: 'from-[#E8F1DA] to-[#CFE2B4]', shakes: 'from-[#F9E1E6] to-[#F1C3CD]',
+  momos: 'from-[#F6EEDF] to-[#EAD9BE]', burgers: 'from-[#FDE3CF] to-[#F8C9A8]', chinese: 'from-[#FBE6D3] to-[#F2C9A4]', snacks: 'from-[#FFF0C9] to-[#F9D98A]',
+  meals: 'from-[#EEF2DE] to-[#D9E4BC]', breakfast: 'from-[#FBEBD2] to-[#F2D3A6]', soup: 'from-[#FCE4CF] to-[#F4C59B]', shakes: 'from-[#F9E1E6] to-[#F1C3CD]',
 };

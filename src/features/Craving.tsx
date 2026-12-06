@@ -2,19 +2,20 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, RotateCcw } from 'lucide-react';
-import { dishes, tx, type Diet } from '../data/menu';
+import { dishes, tx } from '../data/menu';
 import { matchCravings } from '../lib/craving';
 import { useI18n } from '../i18n/I18n';
 import { ART_BG, FoodArt } from '../components/FoodArt';
 import { AddButton } from '../components/DishCard';
-import { DemoBadge, DietMark } from '../components/bits';
+import { DietMark } from '../components/bits';
 import { Breathe, Progress, Q, slide } from '../components/Flow';
 import { formatINR } from '../lib/money';
 import type { Key } from '../i18n/strings';
 import * as I from '../components/CravingIcons';
 
 /** Craving Engine as a calm, playful quiz: one question per screen, then a reveal. Deterministic — no AI. */
-const STEPS = ['hunger', 'flavour', 'texture', 'diet', 'budget', 'result'] as const;
+const FOOD_STEPS = ['kind', 'flavour', 'texture', 'budget', 'result'] as const;
+const DRINK_STEPS = ['kind', 'budget', 'result'] as const;
 type Opt = { id: string; title: string; desc: string; icon: React.ReactNode; tint: string; blob: string };
 
 function OptionCard({ o, on, onClick, tile, i }: { o: Opt; on: boolean; onClick: () => void; tile?: boolean; i: number }) {
@@ -40,38 +41,37 @@ export default function Craving() {
   const { t, lang } = useI18n();
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
-  const [hunger, setHunger] = useState<string | null>(null);
+  const [kind, setKind] = useState<'snack' | 'meal' | 'drink' | null>(null);
   const [flavours, setFlavours] = useState<string[]>([]);
   const [texture, setTexture] = useState<string | null>(null);
-  const [diet, setDiet] = useState<Diet | 'any' | null>(null);
   const [budget, setBudget] = useState<number | 'any' | null>(null);
   const [revealing, setRevealing] = useState(false);
+  const STEPS: readonly string[] = kind === 'drink' ? DRINK_STEPS : FOOD_STEPS;
   const step = STEPS[i];
 
   const go = (n: number) => { if (n < 0 || n >= STEPS.length) return; setDir(n > i ? 1 : -1); setI(n); window.scrollTo({ top: 0 }); };
   const pickAndGo = (fn: () => void) => { fn(); setTimeout(() => { setDir(1); setI((x) => x + 1); window.scrollTo({ top: 0 }); }, 380); };
   useEffect(() => { if (step === 'result') { setRevealing(true); const id = setTimeout(() => setRevealing(false), 900); return () => clearTimeout(id); } }, [step]);
 
-  const tags = [...flavours, ...(hunger ? [hunger] : []), ...(texture && texture !== 'either' ? [texture] : [])];
-  const dietF = diet && diet !== 'any' ? diet : null;
+  const tags = kind === 'drink' ? [] : [...flavours, ...(texture && texture !== 'either' ? [texture] : [])];
   const budgetF = typeof budget === 'number' ? budget : null;
-  const results = useMemo(() => matchCravings(dishes, { tags, diet: dietF, budgetPaise: budgetF }).slice(0, 5), [tags.join(), dietF, budgetF]); // eslint-disable-line react-hooks/exhaustive-deps
-  const reset = () => { setHunger(null); setFlavours([]); setTexture(null); setDiet(null); setBudget(null); setDir(-1); setI(0); };
+  const pool = useMemo(() => (kind ? dishes.filter((d) => d.tags.includes(kind)) : dishes), [kind]);
+  const results = useMemo(() => matchCravings(pool, { tags, diet: null, budgetPaise: budgetF }).slice(0, 5), [pool, tags.join(), budgetF]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reset = () => { setKind(null); setFlavours([]); setTexture(null); setBudget(null); setDir(-1); setI(0); };
 
   const O = (id: string, icon: React.ReactNode, tint: string, blob: string, title?: string): Opt =>
     ({ id, icon, tint, blob, title: title ?? t(`t_${id}` as Key), desc: t(`d_${id}` as Key) });
-  const big = 'h-20 w-20', mid = 'h-14 w-14';
+  const mid = 'h-14 w-14';
   const opts = {
-    hunger: [O('light', <I.Feather className={big} />, 'from-[#EAF3FB] to-[#D3E6F5]', '#9BC7E8'), O('filling', <I.Flame className={big} />, 'from-[#FFE6D6] to-[#FFC9AE]', '#E5512A')],
+    kind: [O('snack', <I.Crunch className={mid} />, 'from-[#FFF1CF] to-[#FFDF95]', '#F2B530'), O('meal', <I.Plate className={mid} />, 'from-[#EEF2DE] to-[#D9E4BC]', '#7FA34A'),
+      O('drink', <I.CupIcon className={mid} />, 'from-[#F9E1E6] to-[#F1C3CD]', '#D9637F')],
     flavour: [O('spicy', <I.Chili className={mid} />, 'from-[#FFE3DC] to-[#FFCABD]', '#D8352A'), O('mild', <I.Leaf className={mid} />, 'from-[#E9F4DF] to-[#D4EAC2]', '#5DAA3A'),
       O('cheesy', <I.Cheese className={mid} />, 'from-[#FFF3D1] to-[#FFE39A]', '#F6B92B'), O('saucy', <I.Drip className={mid} />, 'from-[#FBE4DA] to-[#F4C8B6]', '#C8402A')],
     texture: [O('crispy', <I.Crunch className={mid} />, 'from-[#FFF1CF] to-[#FFDF95]', '#F2B530'), O('steamed', <I.Steam className={mid} />, 'from-[#F7F1E6] to-[#EADFCB]', '#D8C6A8'),
       O('either', <I.Halves className={mid} />, 'from-[#F3EEE8] to-[#E6DED3]', '#B79F86', t('either'))],
-    diet: [O('veg', <I.VegMark className={mid} />, 'from-[#E6F3EA] to-[#CDE6D5]', '#2F7D4B', t('veg')), O('nonveg', <I.NonVegMark className={mid} />, 'from-[#F7E6DE] to-[#EECDBF]', '#8B3A1A', t('nonveg')),
-      O('anydiet', <I.Plate className={mid} />, 'from-[#F3EEE8] to-[#E6DED3]', '#B79F86', t('any_diet'))],
     budget: [
       { ...O('anybudget', <I.Infinity_ className={mid} />, 'from-[#FBE7E8] to-[#F5CFD2]', '#B9232F', t('any')), id: 'any' },
-      ...[8000, 10000, 15000].map((p, k) => ({ id: String(p), title: `${t('under')} ${formatINR(p)}`, desc: ['🙂', '😋', '🤤'][k], icon: <I.Coins n={k + 1} className={mid} />, tint: 'from-[#FFF4D6] to-[#FFE6A6]', blob: '#F6B92B' })),
+      ...[5000, 8000, 10000].map((p, k) => ({ id: String(p), title: `${t('under')} ${formatINR(p)}`, desc: ['🙂', '😋', '🤤'][k], icon: <I.Coins n={k + 1} className={mid} />, tint: 'from-[#FFF4D6] to-[#FFE6A6]', blob: '#F6B92B' })),
     ],
   };
 
@@ -83,9 +83,9 @@ export default function Craving() {
           <motion.section key={step} custom={dir} variants={slide} initial="enter" animate="center" exit="exit" transition={{ type: 'spring', stiffness: 260, damping: 30 }}>
             {step !== 'result' && <Q title={t(`cv_${step}` as Key)} sub={t(`cv_${step}_sub` as Key)} />}
 
-            {step === 'hunger' && (
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                {opts.hunger.map((o, k) => <OptionCard key={o.id} o={o} i={k} tile on={hunger === o.id} onClick={() => pickAndGo(() => setHunger(o.id))} />)}
+            {step === 'kind' && (
+              <div className="mt-6 grid gap-3">
+                {opts.kind.map((o, k) => <OptionCard key={o.id} o={o} i={k} on={kind === o.id} onClick={() => pickAndGo(() => setKind(o.id as 'snack' | 'meal' | 'drink'))} />)}
               </div>
             )}
             {step === 'flavour' && (
@@ -95,9 +95,6 @@ export default function Craving() {
             )}
             {step === 'texture' && (
               <div className="mt-6 grid gap-3">{opts.texture.map((o, k) => <OptionCard key={o.id} o={o} i={k} on={texture === o.id} onClick={() => pickAndGo(() => setTexture(o.id))} />)}</div>
-            )}
-            {step === 'diet' && (
-              <div className="mt-6 grid gap-3">{opts.diet.map((o, k) => <OptionCard key={o.id} o={o} i={k} on={(diet ?? '') === (o.id === 'anydiet' ? 'any' : o.id)} onClick={() => pickAndGo(() => setDiet(o.id === 'anydiet' ? 'any' : (o.id as Diet)))} />)}</div>
             )}
             {step === 'budget' && (
               <div className="mt-6 grid grid-cols-2 gap-3">
@@ -114,7 +111,7 @@ export default function Craving() {
                 ) : (
                   <motion.div key="res" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                     <Q title={t('cv_result')} sub={t('cv_result_sub')} />
-                    <DemoBadge className="mt-2" />
+                    <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-leaf/10 px-2.5 py-1 text-[11px] font-extrabold text-leaf"><DietMark diet="veg" />{t('pure_veg')}</span>
                     {results.length ? (
                       <>
                         <TopPick m={results[0]} budget={budgetF} />
@@ -139,7 +136,6 @@ export default function Craving() {
                         <p className="mt-3 font-bold">{t('no_match')}</p>
                         <div className="mt-4 flex flex-wrap justify-center gap-2">
                           {budgetF && <button onClick={() => setBudget('any')} className="btn-ghost">{t('relax_budget')}</button>}
-                          {dietF && <button onClick={() => setDiet('any')} className="btn-ghost">{t('relax_diet')}</button>}
                         </div>
                       </div>
                     )}

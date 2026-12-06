@@ -1,6 +1,9 @@
 import type { Lang } from '../data/menu';
 
 const en = {
+  cv_kind: 'What are you in the mood for?', cv_kind_sub: 'Pick one — we’ll do the rest.',
+  t_snack: 'Quick snack', t_meal: 'Proper meal', t_drink: 'Something to sip', d_snack: 'Momos, fries, burgers', d_meal: 'Noodles, thali, paratha', d_drink: 'Chai, cold coffee, shakes',
+  pure_veg: '100% Veg',
   cv_hunger: 'How hungry are you?', cv_hunger_sub: 'Let’s size up your craving.',
   cv_flavour: 'What flavours are calling?', cv_flavour_sub: 'Pick any that sound good.',
   cv_texture: 'Crunchy or soft?', cv_texture_sub: 'Go with your gut.',
@@ -18,7 +21,7 @@ const en = {
   q_ready: 'Your review is ready', q_ready_sub: 'Read it, tweak anything, then post it on Google.',
   cont: 'Continue', skip_step: 'Skip', more_opts: 'More options', fewer_opts: 'Fewer options', write_own: 'Or write your own on Google', from_tray: 'From your tray',
   nav_home: 'Home', nav_menu: 'Menu', nav_tray: 'Tray', nav_review: 'Review',
-  hero_sub: 'Find your next favourite bite — burgers, momos and more.',
+  hero_sub: 'Momos, burgers, noodles, thali & more — all pure veg.',
   cta_menu: 'Explore menu', cta_review: 'Share experience', cta_craving: 'Find my craving',
   table_at: "You're at", demo_badge: 'Demo menu · sample prices',
   featured: 'Fresh off the grill', featured_sub: 'A few dishes to start with',
@@ -55,6 +58,9 @@ const en = {
 export type Key = keyof typeof en;
 
 const hi: Partial<Record<Key, string>> = {
+  cv_kind: 'आज क्या मन है?', cv_kind_sub: 'एक चुनें — बाकी हम कर देंगे।',
+  t_snack: 'हल्का स्नैक', t_meal: 'पूरा खाना', t_drink: 'कुछ पीने को', d_snack: 'मोमोज़, फ्राइज़, बर्गर', d_meal: 'नूडल्स, थाली, पराठा', d_drink: 'चाय, कोल्ड कॉफ़ी, शेक',
+  pure_veg: '100% शाकाहारी',
   cv_hunger: 'कितनी भूख है?', cv_hunger_sub: 'आपकी क्रेविंग का अंदाज़ा लगाते हैं।',
   cv_flavour: 'कौन सा स्वाद चाहिए?', cv_flavour_sub: 'जो अच्छा लगे, चुनें।',
   cv_texture: 'कुरकुरा या नरम?', cv_texture_sub: 'दिल की सुनें।',
@@ -72,7 +78,7 @@ const hi: Partial<Record<Key, string>> = {
   q_ready: 'आपका रिव्यू तैयार है', q_ready_sub: 'पढ़ें, चाहें तो बदलें, फिर Google पर पोस्ट करें।',
   cont: 'आगे बढ़ें', skip_step: 'स्किप', more_opts: 'और विकल्प', fewer_opts: 'कम विकल्प', write_own: 'या Google पर खुद लिखें', from_tray: 'आपकी ट्रे से',
   nav_home: 'होम', nav_menu: 'मेन्यू', nav_tray: 'ट्रे', nav_review: 'रिव्यू',
-  hero_sub: 'अपना अगला पसंदीदा बाइट खोजिए — बर्गर, मोमोज़ और भी बहुत कुछ।',
+  hero_sub: 'मोमोज़, बर्गर, नूडल्स, थाली और भी बहुत कुछ — सब शुद्ध शाकाहारी।',
   cta_menu: 'मेन्यू देखें', cta_review: 'अनुभव साझा करें', cta_craving: 'मेरी क्रेविंग खोजें', table_at: 'आप यहाँ हैं', demo_badge: 'डेमो मेन्यू · सैंपल कीमतें',
   featured: 'ग्रिल से ताज़ा', featured_sub: 'शुरुआत के लिए कुछ डिशेज़', anatomy_title: 'परफ़ेक्ट बाइट के अंदर', anatomy_sub: 'लेयर पर टैप करें',
   view_details: 'विवरण', add: 'जोड़ें', added: 'जुड़ गया', sold_out: 'ख़त्म',
@@ -99,6 +105,9 @@ const hi: Partial<Record<Key, string>> = {
 };
 
 const hinglish: Partial<Record<Key, string>> = {
+  cv_kind: 'Aaj kya mann hai?', cv_kind_sub: 'Ek chuno — baaki hum kar denge.',
+  t_snack: 'Quick snack', t_meal: 'Pura khaana', t_drink: 'Kuch peene ko', d_snack: 'Momos, fries, burgers', d_meal: 'Noodles, thali, paratha', d_drink: 'Chai, cold coffee, shakes',
+  pure_veg: '100% Veg',
   cv_hunger: 'Kitni bhook hai?', cv_hunger_sub: 'Chalo craving ka size dekhte hain.',
   cv_flavour: 'Kaunsa flavour chahiye?', cv_flavour_sub: 'Jo achha lage, chuno.',
   cv_texture: 'Crunchy ya soft?', cv_texture_sub: 'Dil ki suno.',
@@ -115,7 +124,7 @@ const hinglish: Partial<Record<Key, string>> = {
   q_words: 'Apni taraf se ek line add karein?', q_words_sub: 'Optional — ek personal line review ko real banati hai.', words_ph: 'Jaise: college ke baad dosto ke saath perfect jagah…',
   q_ready: 'Aapka review ready hai', q_ready_sub: 'Padho, kuch bhi badlo, phir Google pe post karo.',
   cont: 'Aage chalo', skip_step: 'Skip', more_opts: 'Aur options', fewer_opts: 'Kam options', write_own: 'Ya Google pe khud likho', from_tray: 'Aapki tray se',
-  hero_sub: 'Apna next favourite bite dhoondo — burgers, momos aur bahut kuch.',
+  hero_sub: 'Momos, burgers, noodles, thali aur bahut kuch — sab pure veg.',
   cta_menu: 'Menu dekho', cta_review: 'Experience share karo', cta_craving: 'Meri craving dhoondo', table_at: 'Aap ho', demo_badge: 'Demo menu · sample prices',
   featured: 'Grill se fresh', featured_sub: 'Shuru karne ke liye kuch dishes', anatomy_title: 'Perfect bite ke andar', anatomy_sub: 'Layer pe tap karo',
   view_details: 'Details', add: 'Add', added: 'Add ho gaya', sold_out: 'Khatam',

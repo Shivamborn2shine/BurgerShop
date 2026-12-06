@@ -35,8 +35,15 @@ vercel dev         # optional: runs /api/review locally with GROQ_API_KEY in .en
 - AI path: `api/review.ts` sends Groq structured facts and strict rules, then validates the output (no stars, no URLs, length checked). If there's no key, a timeout or a bad response, the seeded local composer takes over, so the flow never blocks.
 - The customer edits the draft and posts it themselves. They choose their own stars on Google.
 
+## Menu source
+`src/data/menu.ts` is transcribed from the restaurant's printed **pure-veg** menu (Dec 2026): 40 items in 8 categories.
+Items blacked out with marker on the card are left out. Still to confirm with the owner:
+- Potato Sandwich (no price on the card), and the blacked-out items (hot chocolate, a fried rice, Manchurian, chilli paneer, wraps, bowls, soup, shakes)
+- Names lightly marked on the card: thalis (listed as Veg Thali ₹70 / Paneer Thali ₹100 from their contents), Hazelnut Cold Coffee, Vanilla Shake
+- "Masala" under Breakfast is listed as Masala Chai
+
 ## Before going live (owner data, in `src/data/business.ts` + `src/data/menu.ts`)
-- [ ] Real menu, prices, variants, then set `demoMenu: false` to remove the DEMO badges
+- [x] Real menu and prices (`demoMenu: false`)
 - [ ] Exact Google **write-review** link → `googleReviewUrl`
 - [ ] Phone / WhatsApp / Instagram / Maps / address / hours
 - [ ] Logo artwork (the chef-hat wordmark is a placeholder) and real food photos

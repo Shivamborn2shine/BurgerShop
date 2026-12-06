@@ -9,7 +9,6 @@ import { DemoBadge, DietMark } from '../components/bits';
 import { formatINR } from '../lib/money';
 import { store } from '../lib/storage';
 
-type DietF = 'all' | 'veg' | 'nonveg';
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s]/gu, '');
 
 export default function Menu() {
@@ -17,7 +16,6 @@ export default function Menu() {
   const [params, setParams] = useSearchParams();
   const cat = params.get('cat') ?? 'all';
   const [q, setQ] = useState(params.get('q') ?? '');
-  const [diet, setDiet] = useState<DietF>('all');
   const [availOnly, setAvailOnly] = useState(false);
   const [view, setView] = useState<'photo' | 'list'>(() => store.get('menuView') ?? 'photo');
   useEffect(() => store.set('menuView', view), [view]);
@@ -26,17 +24,16 @@ export default function Menu() {
     const nq = norm(q.trim());
     return dishes.filter((d) => {
       if (cat !== 'all' && d.category !== cat) return false;
-      if (diet !== 'all' && d.diet !== diet) return false;
       if (availOnly && !d.variants.some((v) => v.available)) return false;
       if (!nq) return true;
       const hay = norm([d.name.en, d.name.hi, d.name.hinglish, d.desc.en, ...(d.aliases ?? [])].join(' '));
       return nq.split(/\s+/).every((w) => hay.includes(w));
     });
-  }, [q, cat, diet, availOnly]);
+  }, [q, cat, availOnly]);
 
   const grouped = categories.map((c) => ({ c, items: results.filter((d) => d.category === c.id) })).filter((g) => g.items.length);
   const setCat = (id: string) => { const p = new URLSearchParams(params); if (id === 'all') p.delete('cat'); else p.set('cat', id); setParams(p, { replace: true }); };
-  const clear = () => { setQ(''); setDiet('all'); setAvailOnly(false); setCat('all'); };
+  const clear = () => { setQ(''); setAvailOnly(false); setCat('all'); };
 
   return (
     <div className="mx-auto max-w-6xl px-4">
@@ -75,11 +72,7 @@ export default function Menu() {
           </div>
         </LayoutGroup>
         <div className="hscroll mt-2 flex gap-2  text-sm">
-          {(['all', 'veg', 'nonveg'] as DietF[]).map((d) => (
-            <button key={d} onClick={() => setDiet(d)} aria-pressed={diet === d} className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold ${diet === d ? 'bg-char text-cream' : 'text-brown'}`}>
-              {d !== 'all' && <DietMark diet={d} />}{d === 'all' ? t('all') : t(d)}
-            </button>
-          ))}
+          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-leaf/10 px-3 py-1.5 font-bold text-leaf"><DietMark diet="veg" />{t('pure_veg')}</span>
           <button onClick={() => setAvailOnly((a) => !a)} aria-pressed={availOnly} className={`shrink-0 rounded-full px-3 py-1.5 font-semibold ${availOnly ? 'bg-char text-cream' : 'text-brown'}`}>{t('available_only')}</button>
         </div>
       </div>

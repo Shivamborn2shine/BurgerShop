@@ -13,9 +13,10 @@ export function matchCravings(all: Dish[], input: CravingInput): CravingMatch[] 
       .sort((a, b) => a.pricePaise - b.pricePaise);
     if (!eligible.length) return;
     const matched = input.tags.filter((t) => dish.tags.includes(t));
-    if (input.tags.length && !matched.length) return;
     out.push({ dish, variant: eligible[0], matched, score: matched.length });
   });
   const order = new Map(all.map((d, i) => [d.id, i]));
-  return out.sort((a, b) => b.score - a.score || order.get(a.dish.id)! - order.get(b.dish.id)! || a.dish.id.localeCompare(b.dish.id));
+  // tags rank results; if nothing shares a tag, fall back to every eligible dish rather than an empty screen
+  const pool = input.tags.length && out.some((m) => m.score > 0) ? out.filter((m) => m.score > 0) : out;
+  return pool.sort((a, b) => b.score - a.score || order.get(a.dish.id)! - order.get(b.dish.id)! || a.dish.id.localeCompare(b.dish.id));
 }

@@ -96,3 +96,12 @@ export const Infinity_ = ({ className }: P) => (
     <path d="M8 32 c0 -11 13 -14 24 0 s24 11 24 0 -13 -14 -24 0 -24 11 -24 0Z" fill="none" stroke="#B9232F" strokeWidth="7" strokeLinecap="round" />
   </S>
 );
+export const CupIcon = ({ className }: P) => (
+  <S className={className}>
+    <path d="M14 22 H46 L43 50 Q42 56 36 56 H24 Q18 56 17 50Z" fill="#FFFCF6" stroke="#E6D8CA" strokeWidth="2" />
+    <path d="M15 30 H45" stroke="#B9232F" strokeWidth="4" />
+    <ellipse cx="30" cy="22" rx="16" ry="4" fill="#B07444" />
+    <path d="M46 28 q10 0 10 8 t-10 8" stroke="#E6D8CA" strokeWidth="4" fill="none" />
+    <path d="M24 14 q-3 -4 0 -8 M32 12 q-3 -4 0 -8" stroke="#B79F86" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+  </S>
+);

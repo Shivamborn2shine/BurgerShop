@@ -21,7 +21,8 @@ const FLOATERS = [
 ];
 import { GOOD } from '../data/reviewChips';
 
-const CAT_ART = { burgers: dishes[0].art, momos: dishes[4].art, sides: dishes[11].art, wraps: dishes[13].art, shakes: dishes[15].art } as const;
+const CAT_PICK: Record<string, string> = { momos: 'm1', burgers: 'b2', chinese: 'c3', snacks: 's4', meals: 't2', breakfast: 'p4', soup: 'u1', shakes: 'd1' };
+const catArt = (id: string) => dishById(CAT_PICK[id] ?? '')?.art ?? dishes.find((d) => d.category === id)!.art;
 
 export default function Home() {
   const { t, lang } = useI18n();
@@ -59,8 +60,9 @@ export default function Home() {
         ))}
         <div className="relative z-10 md:col-start-1 md:row-start-1 md:self-end">
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-2.5 py-1 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[.2em] text-amber">
-            <Sparkles className="h-3.5 w-3.5" /> Burgers · Momos · More
+            <Sparkles className="h-3.5 w-3.5" /> Momos · Burgers · Chinese
           </motion.div>
+          <span className="mb-2.5 ml-1.5 inline-flex items-center gap-1 rounded-full bg-cream px-2 py-1 align-top text-[10px] font-extrabold text-leaf sm:text-[11px]"><span className="grid h-3 w-3 place-items-center rounded-[2px] border-[1.5px] border-leaf"><span className="h-1.5 w-1.5 rounded-full bg-leaf" /></span>{t('pure_veg')}</span>
           <motion.h1 initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="h-display text-[34px] leading-[.95] sm:text-[44px] md:text-7xl">
             {lang === 'hi' ? <>बढ़िया खाना।<br /><em className="text-amber">बढ़िया मूड।</em></> : <>Good Food.<br /><em className="text-amber">Great Mood.</em></>}
           </motion.h1>
@@ -95,7 +97,7 @@ export default function Home() {
           {categories.map((c) => (
             <div key={c.id} className="shrink-0">
               <Link to={`/menu?cat=${c.id}`} className={`grain relative flex h-28 w-24 flex-col justify-end overflow-hidden rounded-2xl sm:h-36 sm:w-32 sm:rounded-3xl bg-gradient-to-br ${ART_BG[c.id]} p-3`}>
-                <FoodArt art={CAT_ART[c.id as keyof typeof CAT_ART]} className="absolute -right-2 -top-1 h-[72px] w-20 sm:h-24 sm:w-28" />
+                <FoodArt art={catArt(c.id)} className="absolute -right-2 -top-1 h-[72px] w-20 sm:h-24 sm:w-28" />
                 <span className="relative text-[12px] font-extrabold leading-tight sm:text-sm">{tx(c.name, lang)}</span>
               </Link>
             </div>
@@ -135,7 +137,7 @@ export default function Home() {
       <section className="mt-7 sm:mt-9">
         <SectionHead eyebrow="Gallery" title={t('gallery')} sub="Illustrations · real kitchen photos coming soon" />
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[dishes[2], dishes[8], dishes[12], dishes[16]].map((d, i) => (
+          {(['b2', 'm5', 'c3', 't2'].map((id) => dishById(id)!)).map((d, i) => (
             <Link key={d.id} to={`/menu/${d.slug}`} className={`grain relative overflow-hidden rounded-3xl bg-gradient-to-br ${ART_BG[d.category]} ${i === 0 ? 'row-span-2 aspect-[3/4] md:aspect-auto' : 'aspect-square'} tap`}>
               <FoodArt art={d.art} className="absolute inset-0 m-auto h-4/5 w-4/5" title={tx(d.name, lang)} />
               <span className="absolute bottom-2 left-2 rounded-full bg-paper/90 px-2.5 py-1 text-xs font-bold">{tx(d.name, lang)}</span>

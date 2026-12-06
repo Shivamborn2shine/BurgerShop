@@ -32,14 +32,36 @@ describe('review composer', () => {
 
 describe('craving engine', () => {
   it('never returns sold-out or over-budget variants', () => {
-    const r = matchCravings(dishes, { tags: [], diet: null, budgetPaise: 8000 });
-    expect(r.every((m) => m.variant.available && m.variant.pricePaise <= 8000)).toBe(true);
-    expect(r.some((m) => m.dish.id === 'b4')).toBe(false);
+    const r = matchCravings(dishes, { tags: [], diet: null, budgetPaise: 5000 });
+    expect(r.length).toBeGreaterThan(0);
+    expect(r.every((m) => m.variant.available && m.variant.pricePaise <= 5000)).toBe(true);
   });
-  it('respects diet strictly and ranks by tag matches deterministically', () => {
-    const a = matchCravings(dishes, { tags: ['spicy', 'crispy'], diet: 'veg', budgetPaise: null });
-    expect(a.every((m) => m.dish.diet === 'veg')).toBe(true);
+  it('ranks by tag matches deterministically', () => {
+    const a = matchCravings(dishes, { tags: ['spicy', 'crispy'], diet: null, budgetPaise: null });
     expect(a[0].matched.length).toBe(2);
-    expect(matchCravings(dishes, { tags: ['spicy', 'crispy'], diet: 'veg', budgetPaise: null })).toEqual(a);
+    expect(matchCravings(dishes, { tags: ['spicy', 'crispy'], diet: null, budgetPaise: null })).toEqual(a);
+  });
+  it('falls back to all eligible dishes when no tag matches (e.g. drinks)', () => {
+    const drinks = dishes.filter((d) => d.tags.includes('drink'));
+    expect(matchCravings(drinks, { tags: ['spicy'], diet: null, budgetPaise: null }).length).toBe(drinks.length);
+  });
+});
+
+describe('menu data', () => {
+  it('is pure veg with unique ids/slugs and integer paise prices', () => {
+    expect(dishes.every((d) => d.diet === 'veg')).toBe(true);
+    expect(new Set(dishes.map((d) => d.id)).size).toBe(dishes.length);
+    expect(new Set(dishes.map((d) => d.slug)).size).toBe(dishes.length);
+    const vs = dishes.flatMap((d) => d.variants);
+    expect(new Set(vs.map((v) => v.id)).size).toBe(vs.length);
+    expect(vs.every((v) => Number.isInteger(v.pricePaise) && v.pricePaise > 0)).toBe(true);
+  });
+  it('matches printed prices for a few spot checks', () => {
+    const price = (slug: string) => dishes.find((d) => d.slug === slug)!.variants.map((v) => v.pricePaise / 100);
+    expect(price('steam-momos')).toEqual([40, 80]);
+    expect(price('kurkure-momos')).toEqual([60, 110]);
+    expect(price('veg-noodles')).toEqual([40, 70]);
+    expect(price('paneer-thali')).toEqual([100]);
+    expect(price('chai')).toEqual([20]);
   });
 });
