@@ -1,18 +1,28 @@
 /**
  * Merchant configuration. Every empty string = "not verified yet" and the UI hides
  * or clearly marks that action. Fill these ONLY with owner-confirmed values.
+ *
+ * Google listing (verified Business Profile, Dec 2026):
+ *   Place ID ChIJrfSK7p7XCDkR_RwCaJsmfUM · CID 4863085621536759037 · KG /g/11_0wfmccg
  */
+const PLACE_ID = 'ChIJrfSK7p7XCDkR_RwCaJsmfUM';
+
 export const business = {
   name: 'The Hunger Hub',
   subtitle: 'Cafe & Restro',
   tagline: { en: 'Good Food. Great Mood.', hi: 'बढ़िया खाना। बढ़िया मूड।', hinglish: 'Good Food. Great Mood.' },
-  /** Exact Google "write a review" link from the owner (g.page/r/... or search.google.com/local/writereview?placeid=...). */
-  googleReviewUrl: '',
-  phone: '', // e.g. '+91XXXXXXXXXX'
+  logo: { src: '/brand/logo-128.webp', large: '/brand/logo-512.webp' },
+  placeId: PLACE_ID,
+  /** Opens Google's "write a review" dialog for this exact listing. */
+  googleReviewUrl: `https://search.google.com/local/writereview?placeid=${PLACE_ID}`,
+  /** Opens the listing in Google Maps (directions, photos, hours). */
+  mapsUrl: `https://www.google.com/maps/search/?api=1&query=The%20Hunger%20Hub%20Dehradun&query_place_id=${PLACE_ID}`,
+  address: 'Sahastradhara Rd, near Siddhartha Hospital, near IT Park, Rajeshwar Nagar Phase 2, Danda Lakhond, Dehradun, Uttarakhand 248013',
+  addressShort: 'Sahastradhara Rd, near IT Park, Dehradun',
+  geo: { lat: 30.3574078, lng: 78.0935481 },
+  phone: '', // not on the Google listing yet — e.g. '+91XXXXXXXXXX'
   whatsapp: '', // digits only, generic enquiries — never orders
   instagram: '',
-  mapsUrl: '',
-  address: '',
   hours: '',
   /** true while menu/prices are synthetic samples. Shows a DEMO ribbon everywhere prices appear. */
   demoMenu: false, // real prices from the printed menu (Dec 2026)

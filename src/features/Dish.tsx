@@ -41,6 +41,7 @@ export default function Dish() {
 
         <div className="flex flex-col">
           <DemoBadge className="self-start" />
+          {dish.comingSoon && <span className="self-start rounded-full bg-amber px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-char">✦ {t('coming_soon')}</span>}
           <div className="mt-3 flex items-start gap-2"><DietMark diet={dish.diet} className="mt-2.5" /><h1 className="h-display text-[28px] leading-tight sm:text-4xl">{tx(dish.name, lang)}</h1></div>
           <p className="mt-2 text-brown">{tx(dish.desc, lang)}</p>
           <div className="mt-4 flex flex-wrap gap-1.5">
@@ -55,7 +56,7 @@ export default function Dish() {
                   <label key={x.id} className={`cursor-pointer rounded-2xl border-2 px-4 py-3 transition-all ${x.id === v.id ? 'border-red bg-red/5' : 'border-line bg-paper'} ${!x.available ? 'opacity-50' : ''}`}>
                     <input type="radio" name="variant" className="sr-only" checked={x.id === v.id} onChange={() => setVid(x.id)} />
                     <div className="text-sm font-bold">{tx(x.label, lang)}</div>
-                    <div className="font-extrabold">{formatINR(x.pricePaise)}{!x.available && <span className="ml-2 text-xs text-brown">{t('sold_out')}</span>}</div>
+                    <div className="font-extrabold">{formatINR(x.pricePaise)}{!x.available && <span className="ml-2 text-xs text-brown">{t(dish.comingSoon ? 'coming_soon' : 'sold_out')}</span>}</div>
                   </label>
                 ))}
               </div>

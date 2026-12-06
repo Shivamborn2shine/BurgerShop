@@ -36,17 +36,22 @@ vercel dev         # optional: runs /api/review locally with GROQ_API_KEY in .en
 - The customer edits the draft and posts it themselves. They choose their own stars on Google.
 
 ## Menu source
-`src/data/menu.ts` is transcribed from the restaurant's printed **pure-veg** menu (Dec 2026): 40 items in 8 categories.
-Items blacked out with marker on the card are left out. Still to confirm with the owner:
-- Potato Sandwich (no price on the card), and the blacked-out items (hot chocolate, a fried rice, Manchurian, chilli paneer, wraps, bowls, soup, shakes)
-- Names lightly marked on the card: thalis (listed as Veg Thali ₹70 / Paneer Thali ₹100 from their contents), Hazelnut Cold Coffee, Vanilla Shake
-- "Masala" under Breakfast is listed as Masala Chai
+`src/data/menu.ts` is transcribed from the restaurant's printed **pure-veg** menu (Dec 2026) and owner confirmations:
+53 items in 8 categories. 15 items are **Coming soon** (`comingSoon: true`): shown with a badge and price, never addable or recommended.
+Coming-soon names that were blacked out on the card are read from the visible letters. Owner to confirm the spelling:
+Potato / Chana / Paneer Wrap, Paneer Fried Rice, Veg Manchurian, Chilli Paneer, Chilli Paneer Bowl, Manchurian Bowl,
+Hot Chocolate, Banana / Chocolate / Oreo / KitKat Shake. Not added: the noodle/rice combo (no price) and "A… paneer ₹30" under Soup (unreadable).
+To launch one, set `comingSoon` off and its variant `available: true` (`single(...)` instead of `soon(...)`).
+
+## Business details
+`src/data/business.ts`: Google Place ID `ChIJrfSK7p7XCDkR_RwCaJsmfUM` (verified listing), review link, Maps link, address, coordinates.
+Logo assets in `public/brand/` (cut from the owner's artwork). Phone, WhatsApp, Instagram and hours still blank.
 
 ## Before going live (owner data, in `src/data/business.ts` + `src/data/menu.ts`)
 - [x] Real menu and prices (`demoMenu: false`)
-- [ ] Exact Google **write-review** link → `googleReviewUrl`
-- [ ] Phone / WhatsApp / Instagram / Maps / address / hours
-- [ ] Logo artwork (the chef-hat wordmark is a placeholder) and real food photos
+- [x] Google review link, Maps link, address (from Place ID)
+- [ ] Phone / WhatsApp / Instagram / hours
+- [x] Logo artwork · [ ] real food photos
 - [ ] Ingredient and allergen confirmation for anatomy layers
 - [ ] Table list, then swap demo QR tokens for server-validated random tokens
 - [ ] Vercel env: `GROQ_API_KEY`, `GROQ_MODEL`

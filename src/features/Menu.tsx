@@ -31,7 +31,7 @@ export default function Menu() {
     });
   }, [q, cat, availOnly]);
 
-  const grouped = categories.map((c) => ({ c, items: results.filter((d) => d.category === c.id) })).filter((g) => g.items.length);
+  const grouped = categories.map((c) => ({ c, items: results.filter((d) => d.category === c.id).sort((a, b) => Number(!!a.comingSoon) - Number(!!b.comingSoon)) })).filter((g) => g.items.length);
   const setCat = (id: string) => { const p = new URLSearchParams(params); if (id === 'all') p.delete('cat'); else p.set('cat', id); setParams(p, { replace: true }); };
   const clear = () => { setQ(''); setAvailOnly(false); setCat('all'); };
 
@@ -118,15 +118,15 @@ function ListRow({ dish }: { dish: Dish }) {
       <div className="flex items-start gap-2">
         <DietMark diet={dish.diet} className="mt-1" />
         <div className="min-w-0 flex-1">
-          <Link to={`/menu/${dish.slug}`} className="font-bold hover:text-red">{tx(dish.name, lang)}</Link>
+          <Link to={`/menu/${dish.slug}`} className={`font-bold hover:text-red ${dish.comingSoon ? 'text-brown' : ''}`}>{tx(dish.name, lang)}</Link>{dish.comingSoon && <span className="ml-2 rounded-full bg-amber/25 px-2 py-0.5 align-middle text-[10px] font-extrabold uppercase text-[#6B3F06]">{t('coming_soon')}</span>}
           <p className="text-xs text-brown">{tx(dish.desc, lang)}</p>
           <ul className="mt-1.5 space-y-1">
             {dish.variants.map((v) => (
               <li key={v.id} className="flex items-center gap-2 text-sm">
                 {dish.variants.length > 1 && <span className="text-brown">{tx(v.label, lang)}</span>}
                 <span className="flex-1 border-b border-dotted border-line" />
-                <span className={`font-extrabold tabular-nums ${v.available ? '' : 'text-brown line-through'}`}>{formatINR(v.pricePaise)}</span>
-                {v.available ? <AddButton variantId={v.id} available /> : <span className="text-xs font-bold text-brown">{t('sold_out')}</span>}
+                <span className={`font-extrabold tabular-nums ${v.available ? '' : dish.comingSoon ? 'text-brown' : 'text-brown line-through'}`}>{formatINR(v.pricePaise)}</span>
+                {v.available ? <AddButton variantId={v.id} available /> : dish.comingSoon ? null : <span className="text-xs font-bold text-brown">{t('sold_out')}</span>}
               </li>
             ))}
           </ul>

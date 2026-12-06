@@ -225,7 +225,7 @@ function DishPicker({ selected, onToggle }: { selected: string[]; onToggle: (id:
         })}
       </div>
       <motion.div key={cat} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3 grid grid-cols-2 gap-2.5">
-        {dishes.filter((d) => d.category === cat).map((d) => {
+        {dishes.filter((d) => d.category === cat && !d.comingSoon).map((d) => {
           const on = selected.includes(d.id);
           return (
             <motion.button key={d.id} whileTap={{ scale: 0.95 }} onClick={() => onToggle(d.id)} aria-pressed={on}

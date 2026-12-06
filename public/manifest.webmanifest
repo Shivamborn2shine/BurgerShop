@@ -1,0 +1,12 @@
+{
+  "name": "The Hunger Hub — Cafe & Restro",
+  "short_name": "Hunger Hub",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF6E8",
+  "theme_color": "#B9232F",
+  "icons": [
+    { "src": "/brand/logo-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/logo-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

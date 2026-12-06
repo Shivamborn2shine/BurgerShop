@@ -18,7 +18,7 @@ export function ChefHat({ className = 'h-6 w-6' }: { className?: string }) {
 export function Wordmark({ light }: { light?: boolean }) {
   return (
     <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-2.5" aria-label={`${business.name} home`}>
-      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl sm:h-10 sm:w-10 sm:rounded-2xl ${light ? 'bg-cream text-red' : 'bg-red text-cream'} shadow-lift`}><ChefHat className="h-5 w-5 sm:h-6 sm:w-6" /></span>
+<img src={business.logo.src} alt="" width="40" height="40" className="h-10 w-10 shrink-0 rounded-full shadow-card sm:h-11 sm:w-11" />
       <span className="min-w-0 leading-none">
         <span className={`block truncate whitespace-nowrap font-display text-[15px] max-[359px]:text-[13px] font-extrabold tracking-tight sm:text-[19px] ${light ? 'text-cream' : 'text-char'}`}>The Hunger Hub</span>
         <span className={`mt-0.5 block truncate text-[9px] font-bold uppercase tracking-[.2em] max-[359px]:tracking-[.12em] sm:mt-1 sm:text-[10px] ${light ? 'text-cream/70' : 'text-brown'}`}>Cafe &amp; Restro</span>
@@ -121,7 +121,8 @@ export function Footer() {
   return (
     <footer className="border-t border-line bg-paper pb-28 md:pb-0">
       <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-8 text-center text-sm text-brown">
-        <Wordmark />
+        <img src={business.logo.large} alt={`${business.name} — ${business.subtitle}`} width="112" height="112" loading="lazy" className="h-28 w-28 rounded-full shadow-card" />
+        <p className="max-w-xs text-xs">{business.addressShort}</p>
         <p>© {new Date().getFullYear()} {business.name}. <Link to="/privacy" className="underline underline-offset-2">{t('privacy')}</Link></p>
         <p className="text-xs">{t('powered')} <span className="font-extrabold text-char">OneScan<span className="text-red">360</span></span> · <a className="underline underline-offset-2" href="mailto:onescan360@gmail.com">{t('get_onescan')}</a></p>
       </div>

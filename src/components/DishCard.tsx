@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Check, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { tx, type Dish } from '../data/menu';
+import { findVariant, tx, type Dish } from '../data/menu';
 import { useI18n } from '../i18n/I18n';
 import { useTray } from '../lib/tray';
 import { formatINR } from '../lib/money';
@@ -13,6 +13,7 @@ export function AddButton({ variantId, available, size = 'md' }: { variantId: st
   const { add } = useTray();
   const { t } = useI18n();
   const [ok, setOk] = useState(false);
+  if (findVariant(variantId)?.dish.comingSoon) return <span className="whitespace-nowrap rounded-full bg-amber/25 px-2.5 py-1.5 text-[11px] font-bold text-[#6B3F06]">{t('coming_soon')}</span>;
   if (!available) return <span className="rounded-full bg-line/60 px-2.5 py-1.5 text-[11px] font-bold text-brown">{t('sold_out')}</span>;
   return (
     <button
@@ -40,8 +41,9 @@ export function DishCard({ dish, wide }: { dish: Dish; wide?: boolean }) {
       className={`card group relative flex flex-col overflow-hidden ${wide ? 'w-[190px] shrink-0 sm:w-[260px]' : ''}`}>
       <Link to={`/menu/${dish.slug}`} className="absolute inset-0 z-10" aria-label={`${name} — ${t('view_details')}`} />
       <div className={`relative aspect-[4/3] bg-gradient-to-br ${ART_BG[dish.category]} grain`}>
-        <FoodArt art={dish.art} title={name} className="absolute inset-0 m-auto h-[86%] w-[86%] transition-transform duration-500 group-hover:-rotate-2 group-hover:scale-105" />
-        {!avail.length && <span className="absolute left-3 top-3 rounded-full bg-char px-2.5 py-1 text-[11px] font-bold text-cream">{t('sold_out')}</span>}
+        <FoodArt art={dish.art} title={name} className={`absolute inset-0 m-auto h-[86%] w-[86%] transition-transform duration-500 group-hover:-rotate-2 group-hover:scale-105 ${dish.comingSoon ? 'opacity-60 grayscale-[35%]' : ''}`} />
+        {dish.comingSoon ? <span className="absolute left-2.5 top-2.5 rounded-full bg-amber px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-char">✦ {t('coming_soon')}</span>
+          : !avail.length && <span className="absolute left-3 top-3 rounded-full bg-char px-2.5 py-1 text-[11px] font-bold text-cream">{t('sold_out')}</span>}
       </div>
       <div className="flex flex-1 flex-col p-3 sm:p-4">
         <div className="flex items-start gap-2">
@@ -52,7 +54,7 @@ export function DishCard({ dish, wide }: { dish: Dish; wide?: boolean }) {
         <div className="mt-auto flex items-center justify-between gap-1 pt-2.5 sm:pt-3">
           <span className="text-[14px] font-extrabold sm:text-base">{dish.variants.length > 1 && <span className="mr-1 hidden text-xs font-semibold text-brown sm:inline">{t('from')}</span>}{formatINR(minP)}</span>
           <span className="relative z-20">
-            {dish.variants.length > 1 ? <Link to={`/menu/${dish.slug}`} className="inline-flex h-8 items-center whitespace-nowrap rounded-full border border-line px-2.5 text-[12px] font-bold tap sm:h-10 sm:px-4 sm:text-sm">{t('variants')}</Link>
+            {dish.variants.length > 1 && !dish.comingSoon ? <Link to={`/menu/${dish.slug}`} className="inline-flex h-8 items-center whitespace-nowrap rounded-full border border-line px-2.5 text-[12px] font-bold tap sm:h-10 sm:px-4 sm:text-sm">{t('variants')}</Link>
               : <AddButton variantId={dish.variants[0].id} available={dish.variants[0].available} />}
           </span>
         </div>

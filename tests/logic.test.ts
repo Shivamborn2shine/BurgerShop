@@ -42,7 +42,7 @@ describe('craving engine', () => {
     expect(matchCravings(dishes, { tags: ['spicy', 'crispy'], diet: null, budgetPaise: null })).toEqual(a);
   });
   it('falls back to all eligible dishes when no tag matches (e.g. drinks)', () => {
-    const drinks = dishes.filter((d) => d.tags.includes('drink'));
+    const drinks = dishes.filter((d) => d.tags.includes('drink') && d.variants.some((v) => v.available));
     expect(matchCravings(drinks, { tags: ['spicy'], diet: null, budgetPaise: null }).length).toBe(drinks.length);
   });
 });
@@ -63,5 +63,13 @@ describe('menu data', () => {
     expect(price('veg-noodles')).toEqual([40, 70]);
     expect(price('paneer-thali')).toEqual([100]);
     expect(price('chai')).toEqual([20]);
+  });
+  it('coming-soon items are listed but never orderable or recommended', () => {
+    const soon = dishes.filter((d) => d.comingSoon);
+    expect(soon.length).toBeGreaterThan(0);
+    expect(soon.every((d) => d.variants.every((v) => !v.available))).toBe(true);
+    const ids = new Set(matchCravings(dishes, { tags: [], diet: null, budgetPaise: null }).map((m) => m.dish.id));
+    expect(soon.some((d) => ids.has(d.id))).toBe(false);
+    expect(dishes.find((d) => d.slug === 'potato-sandwich')!.variants[0]).toMatchObject({ pricePaise: 7000, available: true });
   });
 });

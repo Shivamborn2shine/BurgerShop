@@ -161,7 +161,7 @@ export function Sandwich() {
   );
 }
 
-const SHAKE: Record<string, [string, string]> = { coffee: ['#A9744A', '#7B4E2C'], hazelnut: ['#9C6640', '#6B3F22'], vanillacoffee: ['#C9A37C', '#8B6A48'], vanilla: ['#F6E9C8', '#D9C59B'], oreo: ['#D8D2CC', '#3A2E2A'], strawberry: ['#F4A3B4', '#D9637F'] };
+const SHAKE: Record<string, [string, string]> = { coffee: ['#A9744A', '#7B4E2C'], hazelnut: ['#9C6640', '#6B3F22'], vanillacoffee: ['#C9A37C', '#8B6A48'], vanilla: ['#F6E9C8', '#D9C59B'], banana: ['#F3E39A', '#D9C25A'], chocolate: ['#6B3A22', '#3E2014'], kitkat: ['#9A6A44', '#5A3218'], oreo: ['#D8D2CC', '#3A2E2A'], strawberry: ['#F4A3B4', '#D9637F'] };
 function Shake({ flavour }: { flavour: string }) {
   const [c, d] = SHAKE[flavour];
   return (
@@ -172,7 +172,10 @@ function Shake({ flavour }: { flavour: string }) {
       <path d="M128 76 L142 22" stroke="#fff" strokeWidth="9" strokeDasharray="6 8" strokeLinecap="round" />
       <path d="M72 82 Q76 52 104 58 Q112 40 132 48 Q156 42 162 64 Q178 70 168 84Z" fill="#FFFDF8" stroke="#EADFCF" strokeWidth="2" />
       <path d="M70 84 H170 L158 204 Q157 210 150 210 H90 Q83 210 82 204 Z" fill={c} />
-      {flavour === 'oreo' && [[96, 110], [130, 126], [110, 150], [142, 168], [100, 184], [124, 100], [146, 140]].map(([x, y], i) => <rect key={i} x={x} y={y} width="8" height="6" rx="1.5" fill={d} transform={`rotate(${i * 25} ${x} ${y})`} />)}
+      {flavour === 'kitkat' && <g><rect x="144" y="28" width="12" height="46" rx="2" fill="#B8803A" stroke="#7A4A1A" strokeWidth="1.5" transform="rotate(14 150 50)" /><rect x="158" y="34" width="12" height="40" rx="2" fill="#C98A3A" stroke="#7A4A1A" strokeWidth="1.5" transform="rotate(24 164 54)" /></g>}
+      {flavour === 'banana' && <path d="M96 46 Q118 62 146 44 Q150 52 140 56 Q116 70 92 52Z" fill="#F6D34A" stroke="#C9A22A" strokeWidth="1.5" />}
+      {flavour === 'chocolate' && <path d="M92 60 Q100 76 108 62 Q118 80 128 62 Q138 78 148 62" stroke="#3E2014" strokeWidth="4" fill="none" strokeLinecap="round" />}
+      {(flavour === 'oreo' || flavour === 'kitkat') && [[96, 110], [130, 126], [110, 150], [142, 168], [100, 184], [124, 100], [146, 140]].map(([x, y], i) => <rect key={i} x={x} y={y} width="8" height="6" rx="1.5" fill={d} transform={`rotate(${i * 25} ${x} ${y})`} />)}
       {(flavour === 'coffee' || flavour === 'hazelnut' || flavour === 'vanillacoffee') && <path d="M78 104 Q120 116 162 104" stroke={d} strokeWidth="5" fill="none" opacity=".6" />}
       {flavour === 'strawberry' && <circle cx="120" cy="54" r="9" fill="#C21E3A" />}
       {flavour === 'hazelnut' && [[112, 50], [126, 46], [138, 54]].map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx="5" ry="4" fill="#8B5A2B" />)}
@@ -190,7 +193,7 @@ const NOODLE_PATHS = Array.from({ length: 12 }, (_, k) => {
 });
 const BOWL_BASE: Record<BowlFill, string> = {
   noodles: '#E9B865', chilligarlic: '#E0A050', friedrice: '#F3E1B0', maggi: '#F2C14E', cheesemaggi: '#F2C14E', soup: '#D9822B', noodlesoup: '#E3A04A',
-  chole: '#9A4A1E', paneerrice: '#E0702A', pastawhite: '#F5E6C4', pastared: '#D8452A', dahi: '#FBF7EE',
+  chole: '#9A4A1E', paneerrice: '#E0702A', manchurian: '#7A3418', chillipaneer: '#A8361C', pastawhite: '#F5E6C4', pastared: '#D8452A', dahi: '#FBF7EE',
 };
 function Bowl({ fill }: { fill: BowlFill }) {
   const liquid = fill === 'soup' || fill === 'noodlesoup' || fill === 'dahi';
@@ -211,6 +214,10 @@ function Bowl({ fill }: { fill: BowlFill }) {
         <path d="M120 106 Q130 70 170 72 Q200 80 206 106 Q160 118 120 106Z" fill="#FBF8F0" />
         {[[140, 86], [156, 80], [172, 88], [186, 96], [150, 98], [166, 100]].map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx="4" ry="1.8" fill="#E9E1CE" transform={`rotate(${i * 30} ${x} ${y})`} />)}
       </>}
+      {fill === 'manchurian' && [[62, 92], [86, 84], [110, 90], [134, 84], [158, 92], [98, 100], [146, 100], [122, 76]].map(([x, y], i) => <g key={i}><circle cx={x} cy={y} r="10" fill="#9C4A22" /><circle cx={x - 3} cy={y - 3} r="3" fill="#C77A45" opacity=".7" /></g>)}
+      {fill === 'manchurian' && [[74, 78], [146, 74], [118, 98]].map(([x, y], i) => <rect key={i} x={x} y={y} width="10" height="3" rx="1.5" fill="#5DAA3A" />)}
+      {fill === 'chillipaneer' && [[60, 88], [84, 80], [108, 90], [132, 80], [156, 88], [96, 98], [144, 98]].map(([x, y], i) => <rect key={i} x={x} y={y} width="14" height="11" rx="2.5" fill="#FBE9C9" stroke="#D9853A" strokeWidth="1.5" transform={`rotate(${i * 22} ${x + 7} ${y + 5})`} />)}
+      {fill === 'chillipaneer' && [[74, 96, '#5DAA3A'], [120, 78, '#5DAA3A'], [168, 94, '#E0702A'], [100, 80, '#E8D25A'], [150, 76, '#5DAA3A']].map(([x, y, c], i) => <rect key={i} x={x as number} y={y as number} width="12" height="6" rx="2" fill={c as string} transform={`rotate(${i * 35} ${x} ${y})`} />)}
       {fill === 'chole' && [[56, 96], [70, 88], [84, 96], [96, 86], [64, 100], [90, 100], [104, 96]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="5" fill="#D9A25C" stroke="#8A4A1A" strokeWidth="1" />)}
       {fill === 'paneerrice' && [[54, 94], [74, 86], [92, 96], [66, 100], [100, 86]].map(([x, y], i) => <rect key={i} x={x} y={y} width="11" height="9" rx="2" fill="#FFF6E2" stroke="#E7C98E" strokeWidth="1" transform={`rotate(${i * 18} ${x} ${y})`} />)}
       {noodles && NOODLE_PATHS.map((d, i) => <path key={i} d={fill === 'noodlesoup' ? d.replace(/M(\d+) (\d+)/, (_m, a, b) => `M${a} ${+b + 12}`) : d} stroke={fill === 'maggi' || fill === 'cheesemaggi' ? '#E0A92B' : '#C98A36'} strokeWidth="3.5" strokeLinecap="round" fill="none" />)}
@@ -275,7 +282,7 @@ function Paratha({ style }: { style: string }) {
 }
 
 /* ---------- cups: chai, masala chai, coffee ---------- */
-const CUP: Record<string, string> = { chai: '#C08A54', masala: '#B07444', coffee: '#6B3E26' };
+const CUP: Record<string, string> = { chai: '#C08A54', masala: '#B07444', coffee: '#6B3E26', chocolate: '#4E2A18' };
 function Cup({ drink }: { drink: string }) {
   return (
     <g>
@@ -288,6 +295,7 @@ function Cup({ drink }: { drink: string }) {
       <path d="M62 116 H178" stroke="#B9232F" strokeWidth="6" />
       <ellipse cx="120" cy="92" rx="62" ry="12" fill={CUP[drink]} />
       {drink === 'coffee' && <ellipse cx="120" cy="92" rx="34" ry="6" fill="#C89B72" opacity=".8" />}
+      {drink === 'chocolate' && [[104, 90], [120, 94], [134, 89]].map(([x, y], i) => <rect key={i} x={x} y={y - 3} width="9" height="6" rx="2" fill="#FFF6E8" />)}
       {drink === 'masala' && [[100, 90], [124, 94], [140, 89]].map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx="3" ry="2" fill="#5E8A3A" />)}
       <g stroke="#B79F86" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".55"><path d="M100 66 q-8 -11 0 -22 q8 -11 0 -22" /><path d="M126 60 q-8 -11 0 -22 q8 -11 0 -22" /><path d="M150 66 q-8 -11 0 -22" /></g>
     </g>

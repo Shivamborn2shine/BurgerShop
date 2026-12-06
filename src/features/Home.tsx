@@ -147,11 +147,19 @@ export default function Home() {
       </section>
 
       {/* VISIT */}
-      <section className="card mt-7 sm:mt-9 grid gap-4 p-5 md:grid-cols-3 md:p-8">
-        <div className="md:col-span-3"><SectionHead eyebrow="Find us" title={t('about')} /></div>
-        <div className="flex gap-3"><MapPin className="mt-0.5 h-5 w-5 text-red" /><p className="text-sm">{business.address || <span className="text-brown">{t('info_pending')}</span>}</p></div>
-        <div className="flex gap-3"><Clock className="mt-0.5 h-5 w-5 text-red" /><p className="text-sm">{business.hours || <span className="text-brown">—</span>}</p></div>
-        <div className="flex gap-3"><Phone className="mt-0.5 h-5 w-5 text-red" /><p className="text-sm">{business.phone ? <a href={`tel:${business.phone}`} className="font-bold">{business.phone}</a> : <span className="text-brown">—</span>}</p></div>
+      <section className="card mt-9 overflow-hidden">
+        <div className="grid gap-5 p-5 md:grid-cols-[1fr_auto] md:items-center md:p-8">
+          <div>
+            <SectionHead eyebrow="Find us" title={t('about')} />
+            <div className="flex gap-3"><MapPin className="mt-0.5 h-5 w-5 shrink-0 text-red" /><p className="text-sm leading-relaxed">{business.address}</p></div>
+            {business.hours && <div className="mt-3 flex gap-3"><Clock className="mt-0.5 h-5 w-5 shrink-0 text-red" /><p className="text-sm">{business.hours}</p></div>}
+            {business.phone && <div className="mt-3 flex gap-3"><Phone className="mt-0.5 h-5 w-5 shrink-0 text-red" /><a href={`tel:${business.phone}`} className="text-sm font-bold">{business.phone}</a></div>}
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row md:flex-col">
+            <a href={business.mapsUrl} target="_blank" rel="noopener noreferrer" className="btn-red"><MapPin className="h-4 w-4" />{t('directions')}</a>
+            <a href={business.googleReviewUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost">⭐ {t('rv_direct')}</a>
+          </div>
+        </div>
       </section>
     </div>
   );

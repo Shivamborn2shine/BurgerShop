@@ -7,7 +7,7 @@
 export type Lang = 'en' | 'hi' | 'hinglish';
 export type L10n = { en: string; hi?: string; hinglish?: string };
 export type Diet = 'veg' | 'nonveg' | 'unknown';
-export type BowlFill = 'noodles' | 'chilligarlic' | 'friedrice' | 'maggi' | 'cheesemaggi' | 'soup' | 'noodlesoup' | 'chole' | 'paneerrice' | 'pastawhite' | 'pastared' | 'dahi';
+export type BowlFill = 'manchurian' | 'chillipaneer' | 'noodles' | 'chilligarlic' | 'friedrice' | 'maggi' | 'cheesemaggi' | 'soup' | 'noodlesoup' | 'chole' | 'paneerrice' | 'pastawhite' | 'pastared' | 'dahi';
 export type Art =
   | { kind: 'burger'; patty: 'veg' | 'paneer' | 'chicken' | 'double' | 'cheese'; spicy?: boolean }
   | { kind: 'momo'; style: 'steamed' | 'butter' | 'fried' | 'peri' | 'kurkure' | 'tandoori' | 'gravy' }
@@ -16,21 +16,23 @@ export type Art =
   | { kind: 'bowl'; fill: BowlFill }
   | { kind: 'thali'; paneer?: boolean }
   | { kind: 'paratha'; style: 'aalu' | 'pyaaz' | 'paneer' | 'lachha' }
-  | { kind: 'cup'; drink: 'chai' | 'masala' | 'coffee' }
-  | { kind: 'shake'; flavour: 'coffee' | 'oreo' | 'strawberry' | 'hazelnut' | 'vanillacoffee' | 'vanilla' };
+  | { kind: 'cup'; drink: 'chai' | 'masala' | 'coffee' | 'chocolate' }
+  | { kind: 'shake'; flavour: 'coffee' | 'oreo' | 'strawberry' | 'hazelnut' | 'vanillacoffee' | 'vanilla' | 'banana' | 'chocolate' | 'kitkat' };
 
 export interface Variant { id: string; label: L10n; pricePaise: number; available: boolean }
 export interface AnatomyLayer { key: string; label: L10n; note: L10n }
 export interface Dish {
   id: string; slug: string; category: string; name: L10n; desc: L10n; diet: Diet;
   tags: string[]; aliases?: string[]; art: Art; variants: Variant[]; featured?: boolean;
+  /** On the printed menu but not served yet — shown with a "Coming soon" badge, never addable. */
+  comingSoon?: boolean;
   anatomy?: AnatomyLayer[]; // illustrative only until verified
 }
 export interface Category { id: string; name: L10n; emoji: string }
 
 export const categories: Category[] = [
   { id: 'momos', name: { en: 'Momos', hi: 'मोमोज़', hinglish: 'Momos' }, emoji: '🥟' },
-  { id: 'burgers', name: { en: 'Burgers & Sandwiches', hi: 'बर्गर और सैंडविच', hinglish: 'Burgers & Sandwiches' }, emoji: '🍔' },
+  { id: 'burgers', name: { en: 'Burgers, Wraps & Sandwiches', hi: 'बर्गर, रैप और सैंडविच', hinglish: 'Burgers, Wraps & Sandwiches' }, emoji: '🍔' },
   { id: 'chinese', name: { en: 'Chinese & Pasta', hi: 'चाइनीज़ और पास्ता', hinglish: 'Chinese & Pasta' }, emoji: '🍜' },
   { id: 'snacks', name: { en: 'Fries & Maggi', hi: 'फ्राइज़ और मैगी', hinglish: 'Fries & Maggi' }, emoji: '🍟' },
   { id: 'meals', name: { en: 'Thali & Bowls', hi: 'थाली और बाउल', hinglish: 'Thali & Bowls' }, emoji: '🍛' },
@@ -42,6 +44,7 @@ export const categories: Category[] = [
 const v = (id: string, en: string, hi: string, rupees: number, available = true): Variant =>
   ({ id, label: { en, hi, hinglish: en }, pricePaise: rupees * 100, available });
 const single = (id: string, rupees: number, available = true) => [v(id, 'Regular', 'रेगुलर', rupees, available)];
+const soon = (id: string, rupees: number) => single(id, rupees, false);
 const pcs = (id: string, h: number, f: number) => [v(`${id}-5`, '5 pcs', '5 पीस', h), v(`${id}-10`, '10 pcs', '10 पीस', f)];
 const halfFull = (id: string, h: number, f: number) => [v(`${id}-h`, 'Half', 'हाफ़', h), v(`${id}-f`, 'Full', 'फ़ुल', f)];
 
@@ -97,6 +100,22 @@ export const dishes: Dish[] = [
     name: { en: 'Vegetable Sandwich', hi: 'वेजिटेबल सैंडविच', hinglish: 'Vegetable Sandwich' },
     desc: { en: 'Veg sandwich.', hi: 'सब्ज़ियों वाला सैंडविच।', hinglish: 'Veggies wala sandwich.' },
     art: { kind: 'sandwich' }, variants: single('b3-r', 70) },
+  { id: 'b4', slug: 'potato-sandwich', category: 'burgers', diet: 'veg', tags: ['filling', 'mild', 'snack'], aliases: ['aloo sandwich', 'sandwich'],
+    name: { en: 'Potato Sandwich', hi: 'पोटैटो सैंडविच', hinglish: 'Potato Sandwich' },
+    desc: { en: 'Potato sandwich.', hi: 'आलू वाला सैंडविच।', hinglish: 'Potato sandwich.' },
+    art: { kind: 'sandwich' }, variants: single('b4-r', 70) },
+  { id: 'w1', slug: 'potato-wrap', category: 'burgers', diet: 'veg', comingSoon: true, tags: ['filling', 'snack'], aliases: ['aloo wrap', 'wrap'],
+    name: { en: 'Potato Wrap', hi: 'पोटैटो रैप', hinglish: 'Potato Wrap' },
+    desc: { en: 'Potato wrap.', hi: 'आलू रैप।', hinglish: 'Potato wrap.' },
+    art: { kind: 'wrap' }, variants: soon('w1-r', 60) },
+  { id: 'w2', slug: 'chana-wrap', category: 'burgers', diet: 'veg', comingSoon: true, tags: ['filling', 'snack'], aliases: ['wrap'],
+    name: { en: 'Chana Wrap', hi: 'चना रैप', hinglish: 'Chana Wrap' },
+    desc: { en: 'Chana wrap.', hi: 'चना रैप।', hinglish: 'Chana wrap.' },
+    art: { kind: 'wrap' }, variants: soon('w2-r', 60) },
+  { id: 'w3', slug: 'paneer-wrap', category: 'burgers', diet: 'veg', comingSoon: true, tags: ['filling', 'snack'], aliases: ['wrap'],
+    name: { en: 'Paneer Wrap', hi: 'पनीर रैप', hinglish: 'Paneer Wrap' },
+    desc: { en: 'Paneer wrap.', hi: 'पनीर रैप।', hinglish: 'Paneer wrap.' },
+    art: { kind: 'wrap' }, variants: soon('w3-r', 80) },
   { id: 'c1', slug: 'veg-fried-rice', category: 'chinese', diet: 'veg', tags: ['filling', 'meal'], aliases: ['fried rice', 'rice'],
     name: { en: 'Veg Fried Rice', hi: 'वेज फ्राइड राइस', hinglish: 'Veg Fried Rice' },
     desc: { en: 'Veg fried rice.', hi: 'वेज फ्राइड राइस।', hinglish: 'Veg fried rice.' },
@@ -121,6 +140,18 @@ export const dishes: Dish[] = [
     name: { en: 'Red Sauce Pasta', hi: 'रेड सॉस पास्ता', hinglish: 'Red Sauce Pasta' },
     desc: { en: 'Pasta in red sauce.', hi: 'रेड सॉस में पास्ता।', hinglish: 'Red sauce mein pasta.' },
     art: { kind: 'bowl', fill: 'pastared' }, variants: single('c6-r', 100) },
+  { id: 'c7', slug: 'paneer-fried-rice', category: 'chinese', diet: 'veg', comingSoon: true, tags: ['filling', 'meal'], aliases: ['fried rice'],
+    name: { en: 'Paneer Fried Rice', hi: 'पनीर फ्राइड राइस', hinglish: 'Paneer Fried Rice' },
+    desc: { en: 'Fried rice with paneer.', hi: 'पनीर फ्राइड राइस।', hinglish: 'Fried rice with paneer.' },
+    art: { kind: 'bowl', fill: 'friedrice' }, variants: soon('c7-r', 100) },
+  { id: 'c8', slug: 'veg-manchurian', category: 'chinese', diet: 'veg', comingSoon: true, tags: ['saucy', 'spicy', 'meal'], aliases: ['manchurian'],
+    name: { en: 'Veg Manchurian', hi: 'वेज मंचूरियन', hinglish: 'Veg Manchurian' },
+    desc: { en: 'Veg manchurian.', hi: 'वेज मंचूरियन।', hinglish: 'Veg manchurian.' },
+    art: { kind: 'bowl', fill: 'manchurian' }, variants: soon('c8-r', 70) },
+  { id: 'c9', slug: 'chilli-paneer', category: 'chinese', diet: 'veg', comingSoon: true, tags: ['spicy', 'saucy', 'meal'], aliases: ['chilly paneer'],
+    name: { en: 'Chilli Paneer', hi: 'चिली पनीर', hinglish: 'Chilli Paneer' },
+    desc: { en: 'Chilli paneer.', hi: 'चिली पनीर।', hinglish: 'Chilli paneer.' },
+    art: { kind: 'bowl', fill: 'chillipaneer' }, variants: soon('c9-r', 100) },
   { id: 's1', slug: 'veg-maggi', category: 'snacks', diet: 'veg', tags: ['mild', 'light', 'snack'], aliases: ['maggi', 'maggie'],
     name: { en: 'Veg Maggi', hi: 'वेज मैगी', hinglish: 'Veg Maggi' },
     desc: { en: 'Veg Maggi noodles.', hi: 'वेज मैगी।', hinglish: 'Veg Maggi.' },
@@ -161,6 +192,14 @@ export const dishes: Dish[] = [
     name: { en: 'Paneer with Steam Rice', hi: 'पनीर विद स्टीम राइस', hinglish: 'Paneer with Steam Rice' },
     desc: { en: 'Paneer with steam rice.', hi: 'स्टीम राइस के साथ पनीर।', hinglish: 'Steam rice ke saath paneer.' },
     art: { kind: 'bowl', fill: 'paneerrice' }, variants: single('t4-r', 100) },
+  { id: 't5', slug: 'chilli-paneer-bowl', category: 'meals', diet: 'veg', comingSoon: true, tags: ['spicy', 'filling', 'meal'], aliases: ['bowl'],
+    name: { en: 'Chilli Paneer Bowl', hi: 'चिली पनीर बाउल', hinglish: 'Chilli Paneer Bowl' },
+    desc: { en: 'Chilli paneer bowl.', hi: 'चिली पनीर बाउल।', hinglish: 'Chilli paneer bowl.' },
+    art: { kind: 'bowl', fill: 'chillipaneer' }, variants: soon('t5-r', 100) },
+  { id: 't6', slug: 'manchurian-bowl', category: 'meals', diet: 'veg', comingSoon: true, tags: ['saucy', 'filling', 'meal'], aliases: ['bowl'],
+    name: { en: 'Manchurian Bowl', hi: 'मंचूरियन बाउल', hinglish: 'Manchurian Bowl' },
+    desc: { en: 'Manchurian bowl.', hi: 'मंचूरियन बाउल।', hinglish: 'Manchurian bowl.' },
+    art: { kind: 'bowl', fill: 'manchurian' }, variants: soon('t6-r', 100) },
   { id: 'p1', slug: 'chai', category: 'breakfast', diet: 'veg', tags: ['light', 'drink'], aliases: ['tea', 'cutting'],
     name: { en: 'Chai', hi: 'चाय', hinglish: 'Chai' },
     desc: { en: 'Hot chai.', hi: 'गरम चाय।', hinglish: 'Garam chai.' },
@@ -193,6 +232,10 @@ export const dishes: Dish[] = [
     name: { en: 'Dahi', hi: 'दही', hinglish: 'Dahi' },
     desc: { en: 'A bowl of dahi.', hi: 'एक कटोरी दही।', hinglish: 'Ek katori dahi.' },
     art: { kind: 'bowl', fill: 'dahi' }, variants: single('p8-r', 20) },
+  { id: 'p9', slug: 'hot-chocolate', category: 'breakfast', diet: 'veg', comingSoon: true, tags: ['drink'], aliases: ['chocolate'],
+    name: { en: 'Hot Chocolate', hi: 'हॉट चॉकलेट', hinglish: 'Hot Chocolate' },
+    desc: { en: 'Hot chocolate.', hi: 'हॉट चॉकलेट।', hinglish: 'Hot chocolate.' },
+    art: { kind: 'cup', drink: 'chocolate' }, variants: soon('p9-r', 60) },
   { id: 'u1', slug: 'vegetable-soup', category: 'soup', diet: 'veg', tags: ['light', 'mild', 'snack'], aliases: ['veg soup', 'soup'],
     name: { en: 'Vegetable Soup', hi: 'वेजिटेबल सूप', hinglish: 'Vegetable Soup' },
     desc: { en: 'Hot vegetable soup.', hi: 'गरम वेजिटेबल सूप।', hinglish: 'Garam vegetable soup.' },
@@ -205,18 +248,34 @@ export const dishes: Dish[] = [
     name: { en: 'Classic Cold Coffee', hi: 'क्लासिक कोल्ड कॉफ़ी', hinglish: 'Classic Cold Coffee' },
     desc: { en: 'Classic cold coffee.', hi: 'क्लासिक कोल्ड कॉफ़ी।', hinglish: 'Classic cold coffee.' },
     art: { kind: 'shake', flavour: 'coffee' }, variants: single('d1-r', 60) },
-  { id: 'd2', slug: 'hazelnut-cold-coffee', category: 'shakes', diet: 'veg', tags: ['drink'], aliases: ['cold coffee'],
+  { id: 'd2', slug: 'hazelnut-cold-coffee', category: 'shakes', diet: 'veg', comingSoon: true, tags: ['drink'], aliases: ['cold coffee'],
     name: { en: 'Hazelnut Cold Coffee', hi: 'हेज़लनट कोल्ड कॉफ़ी', hinglish: 'Hazelnut Cold Coffee' },
     desc: { en: 'Cold coffee with hazelnut.', hi: 'हेज़लनट वाली कोल्ड कॉफ़ी।', hinglish: 'Hazelnut wali cold coffee.' },
-    art: { kind: 'shake', flavour: 'hazelnut' }, variants: single('d2-r', 80) },
+    art: { kind: 'shake', flavour: 'hazelnut' }, variants: soon('d2-r', 80) },
   { id: 'd3', slug: 'vanilla-cold-coffee', category: 'shakes', diet: 'veg', tags: ['drink'], aliases: ['cold coffee', 'vanila'],
     name: { en: 'Vanilla Cold Coffee', hi: 'वनीला कोल्ड कॉफ़ी', hinglish: 'Vanilla Cold Coffee' },
     desc: { en: 'Cold coffee with vanilla.', hi: 'वनीला वाली कोल्ड कॉफ़ी।', hinglish: 'Vanilla wali cold coffee.' },
     art: { kind: 'shake', flavour: 'vanillacoffee' }, variants: single('d3-r', 80) },
-  { id: 'd4', slug: 'vanilla-shake', category: 'shakes', diet: 'veg', tags: ['mild', 'drink'], aliases: ['shake', 'vanila shake'],
+  { id: 'd4', slug: 'vanilla-shake', category: 'shakes', diet: 'veg', comingSoon: true, tags: ['mild', 'drink'], aliases: ['shake', 'vanila shake'],
     name: { en: 'Vanilla Shake', hi: 'वनीला शेक', hinglish: 'Vanilla Shake' },
     desc: { en: 'Vanilla shake.', hi: 'वनीला शेक।', hinglish: 'Vanilla shake.' },
-    art: { kind: 'shake', flavour: 'vanilla' }, variants: single('d4-r', 100) },
+    art: { kind: 'shake', flavour: 'vanilla' }, variants: soon('d4-r', 100) },
+  { id: 'd5', slug: 'banana-shake', category: 'shakes', diet: 'veg', comingSoon: true, tags: ['mild', 'drink'], aliases: ['shake'],
+    name: { en: 'Banana Shake', hi: 'बनाना शेक', hinglish: 'Banana Shake' },
+    desc: { en: 'Banana shake.', hi: 'बनाना शेक।', hinglish: 'Banana shake.' },
+    art: { kind: 'shake', flavour: 'banana' }, variants: soon('d5-r', 60) },
+  { id: 'd6', slug: 'chocolate-shake', category: 'shakes', diet: 'veg', comingSoon: true, tags: ['drink'], aliases: ['shake'],
+    name: { en: 'Chocolate Shake', hi: 'चॉकलेट शेक', hinglish: 'Chocolate Shake' },
+    desc: { en: 'Chocolate shake.', hi: 'चॉकलेट शेक।', hinglish: 'Chocolate shake.' },
+    art: { kind: 'shake', flavour: 'chocolate' }, variants: soon('d6-r', 100) },
+  { id: 'd7', slug: 'oreo-shake', category: 'shakes', diet: 'veg', comingSoon: true, tags: ['drink'], aliases: ['shake'],
+    name: { en: 'Oreo Shake', hi: 'ओरियो शेक', hinglish: 'Oreo Shake' },
+    desc: { en: 'Oreo shake.', hi: 'ओरियो शेक।', hinglish: 'Oreo shake.' },
+    art: { kind: 'shake', flavour: 'oreo' }, variants: soon('d7-r', 100) },
+  { id: 'd8', slug: 'kitkat-shake', category: 'shakes', diet: 'veg', comingSoon: true, tags: ['drink'], aliases: ['shake', 'kit kat'],
+    name: { en: 'KitKat Shake', hi: 'किटकैट शेक', hinglish: 'KitKat Shake' },
+    desc: { en: 'KitKat shake.', hi: 'किटकैट शेक।', hinglish: 'KitKat shake.' },
+    art: { kind: 'shake', flavour: 'kitkat' }, variants: soon('d8-r', 100) },
 ];
 
 export const dishById = (id: string) => dishes.find((d) => d.id === id);
