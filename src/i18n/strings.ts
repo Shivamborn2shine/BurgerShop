@@ -4,6 +4,8 @@ const en = {
   cv_kind: 'What are you in the mood for?', cv_kind_sub: 'Pick one — we’ll do the rest.',
   t_snack: 'Quick snack', t_meal: 'Proper meal', t_drink: 'Something to sip', d_snack: 'Momos, fries, burgers', d_meal: 'Noodles, thali, paratha', d_drink: 'Chai, cold coffee, shakes',
   pure_veg: '100% Veg', coming_soon: 'Coming soon',
+  gh_copied: 'Review copied ✓', gh_opening: 'Opening Google Maps…', gh_not_copied: 'Couldn’t copy automatically — long-press your review below and tap Copy.',
+  gh_s1: 'Google Maps opens on The Hunger Hub', gh_s2: 'Tap the stars under “Rate and review”', gh_s3: 'Long-press the text box → Paste → Post', gh_again: 'Open Google Maps', gh_web: 'Use browser instead', gh_done: 'Done',
   cv_hunger: 'How hungry are you?', cv_hunger_sub: 'Let’s size up your craving.',
   cv_flavour: 'What flavours are calling?', cv_flavour_sub: 'Pick any that sound good.',
   cv_texture: 'Crunchy or soft?', cv_texture_sub: 'Go with your gut.',
@@ -60,6 +62,8 @@ export type Key = keyof typeof en;
 const hi: Partial<Record<Key, string>> = {
   cv_kind: 'आज क्या मन है?', cv_kind_sub: 'एक चुनें — बाकी हम कर देंगे।',
   t_snack: 'हल्का स्नैक', t_meal: 'पूरा खाना', t_drink: 'कुछ पीने को', d_snack: 'मोमोज़, फ्राइज़, बर्गर', d_meal: 'नूडल्स, थाली, पराठा', d_drink: 'चाय, कोल्ड कॉफ़ी, शेक',
+  gh_copied: 'रिव्यू कॉपी हो गया ✓', gh_opening: 'Google Maps खुल रहा है…', gh_not_copied: 'अपने-आप कॉपी नहीं हुआ — नीचे रिव्यू पर देर तक दबाएँ और Copy करें।',
+  gh_s1: 'Google Maps में The Hunger Hub खुलेगा', gh_s2: '“Rate and review” के नीचे स्टार पर टैप करें', gh_s3: 'टेक्स्ट बॉक्स पर देर तक दबाएँ → Paste → Post', gh_again: 'Google Maps खोलें', gh_web: 'ब्राउज़र में खोलें', gh_done: 'हो गया',
   pure_veg: '100% शाकाहारी', coming_soon: 'जल्द आ रहा है',
   cv_hunger: 'कितनी भूख है?', cv_hunger_sub: 'आपकी क्रेविंग का अंदाज़ा लगाते हैं।',
   cv_flavour: 'कौन सा स्वाद चाहिए?', cv_flavour_sub: 'जो अच्छा लगे, चुनें।',
@@ -107,6 +111,8 @@ const hi: Partial<Record<Key, string>> = {
 const hinglish: Partial<Record<Key, string>> = {
   cv_kind: 'Aaj kya mann hai?', cv_kind_sub: 'Ek chuno — baaki hum kar denge.',
   t_snack: 'Quick snack', t_meal: 'Pura khaana', t_drink: 'Kuch peene ko', d_snack: 'Momos, fries, burgers', d_meal: 'Noodles, thali, paratha', d_drink: 'Chai, cold coffee, shakes',
+  gh_copied: 'Review copy ho gaya ✓', gh_opening: 'Google Maps khul raha hai…', gh_not_copied: 'Auto copy nahi hua — neeche review pe long-press karke Copy karo.',
+  gh_s1: 'Google Maps mein The Hunger Hub khulega', gh_s2: '“Rate and review” ke neeche stars pe tap karo', gh_s3: 'Text box pe long-press → Paste → Post', gh_again: 'Google Maps kholo', gh_web: 'Browser mein kholo', gh_done: 'Ho gaya',
   pure_veg: '100% Veg', coming_soon: 'Jaldi aa raha hai',
   cv_hunger: 'Kitni bhook hai?', cv_hunger_sub: 'Chalo craving ka size dekhte hain.',
   cv_flavour: 'Kaunsa flavour chahiye?', cv_flavour_sub: 'Jo achha lage, chuno.',

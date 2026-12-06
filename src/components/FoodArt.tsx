@@ -19,7 +19,8 @@ export function BurgerLayerG({ layer, patty = 'veg', spicy }: { layer: BurgerLay
     case 'bunTop':
       return (
         <g>
-          <path d="M30 112 C30 62 70 36 120 36 C170 36 210 62 210 112 Q210 120 202 120 H38 Q30 120 30 112Z" fill="url(#hh-bun)" />
+          <path d="M30 112 C30 62 70 36 120 36 C170 36 210 62 210 112 Q210 120 202 120 H38 Q30 120 30 112Z" fill="#E6A552" />
+          <path d="M31 100 Q120 122 209 100 L210 112 Q210 120 202 120 H38 Q30 120 30 112Z" fill="#C97A2C" opacity=".55" />
           <path d="M60 70 C76 52 98 46 116 46" stroke="#fff" strokeOpacity=".35" strokeWidth="8" strokeLinecap="round" fill="none" />
           {[[80, 66, -20], [104, 56, 10], [132, 58, -10], [156, 68, 25], [118, 80, 0], [90, 88, 30], [146, 88, -25], [170, 92, 10], [66, 94, -10]].map(([x, y, r], i) => (
             <ellipse key={i} cx={x} cy={y} rx="5" ry="2.6" fill="#FFF1D2" transform={`rotate(${r} ${x} ${y})`} />
@@ -52,21 +53,17 @@ export function BurgerLayerG({ layer, patty = 'veg', spicy }: { layer: BurgerLay
     case 'bunBottom':
       return (
         <g>
-          <path d="M36 174 H204 Q211 174 211 181 V185 Q211 206 186 206 H54 Q29 206 29 185 V181 Q29 174 36 174Z" fill="url(#hh-bunb)" />
+          <path d="M36 174 H204 Q211 174 211 181 V185 Q211 206 186 206 H54 Q29 206 29 185 V181 Q29 174 36 174Z" fill="#DB9447" />
+          <path d="M30 190 Q120 200 210 190 Q208 206 186 206 H54 Q32 206 30 190Z" fill="#B8691F" opacity=".5" />
           <rect x="40" y="178" width="160" height="5" rx="2.5" fill="#fff" opacity=".18" />
         </g>
       );
   }
 }
 
+/** Kept for API compatibility. Art uses only solid fills: shared gradient IDs across many inline SVGs render black on iOS Safari/Brave. */
 export function ArtDefs() {
-  return (
-    <defs>
-      <linearGradient id="hh-bun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#F0B25C" /><stop offset="1" stopColor="#C97A2C" /></linearGradient>
-      <linearGradient id="hh-bunb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#E39F4E" /><stop offset="1" stopColor="#B8691F" /></linearGradient>
-      <linearGradient id="hh-glass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset=".5" stopColor="#fff" stopOpacity=".1" /><stop offset="1" stopColor="#fff" stopOpacity=".4" /></linearGradient>
-    </defs>
-  );
+  return null;
 }
 
 function Burger({ patty, spicy }: { patty: string; spicy?: boolean }) {
@@ -180,7 +177,8 @@ function Shake({ flavour }: { flavour: string }) {
       {flavour === 'strawberry' && <circle cx="120" cy="54" r="9" fill="#C21E3A" />}
       {flavour === 'hazelnut' && [[112, 50], [126, 46], [138, 54]].map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx="5" ry="4" fill="#8B5A2B" />)}
       {flavour === 'vanilla' && <path d="M104 52 q16 -8 32 0" stroke="#3A2A1A" strokeWidth="2.5" strokeLinecap="round" fill="none" />}
-      <path d="M70 84 H170 L158 204 Q157 210 150 210 H90 Q83 210 82 204 Z" fill="url(#hh-glass)" stroke="#fff" strokeOpacity=".7" strokeWidth="2" />
+      <path d="M70 84 H170 L158 204 Q157 210 150 210 H90 Q83 210 82 204 Z" fill="#fff" fillOpacity=".12" stroke="#fff" strokeOpacity=".7" strokeWidth="2" />
+      <path d="M80 92 L90 196" stroke="#fff" strokeOpacity=".45" strokeWidth="6" strokeLinecap="round" />
     </g>
   );
 }

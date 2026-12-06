@@ -73,3 +73,20 @@ describe('menu data', () => {
     expect(dishes.find((d) => d.slug === 'potato-sandwich')!.variants[0]).toMatchObject({ pricePaise: 7000, available: true });
   });
 });
+
+import { androidIntent, iosAppUrl } from '../src/lib/googleReview';
+import { business } from '../src/data/business';
+describe('google review handoff', () => {
+  it('builds an Android intent for the Maps app with a web review fallback', () => {
+    const u = androidIntent();
+    expect(u.startsWith('intent://www.google.com/maps/place/The+Hunger+Hub/')).toBe(true);
+    expect(u).toContain('package=com.google.android.apps.maps');
+    expect(u).toContain(`S.browser_fallback_url=${encodeURIComponent(business.googleReviewUrl)}`);
+    expect(u.endsWith(';end')).toBe(true);
+  });
+  it('builds the iOS Google Maps app link for the same place', () => {
+    expect(iosAppUrl()).toBe(business.mapsPlaceUrl.replace('https://', 'comgooglemapsurl://'));
+    expect(business.mapsPlaceUrl).toContain('0x437d269b68021cfd'); // hex of CID 4863085621536759037
+    expect(BigInt('0x437d269b68021cfd').toString()).toBe(business.cid);
+  });
+});

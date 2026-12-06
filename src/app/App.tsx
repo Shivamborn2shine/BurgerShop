@@ -4,6 +4,7 @@ import { AnimatePresence } from 'framer-motion';
 import { Header, BottomNav, Footer } from '../components/Shell';
 import Intro from '../features/Intro';
 import Home from '../features/Home';
+import { GoogleHandoff } from '../components/GoogleHandoff';
 import { session } from '../lib/storage';
 import { business } from '../data/business';
 import { setTable } from '../lib/table';
@@ -62,6 +63,7 @@ export default function App() {
       </main>
       {!focus && <Footer />}
       {!focus && <BottomNav />}
+      <GoogleHandoff />
     </div>
   );
 }

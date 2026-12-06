@@ -9,6 +9,7 @@ import { DishCard } from '../components/DishCard';
 import { Anatomy } from '../components/Anatomy';
 import { DemoBadge, SectionHead } from '../components/bits';
 import { getTable } from '../lib/table';
+import { startGoogleReview } from '../lib/googleReview';
 import { HeroKitchen } from '../components/HeroKitchen';
 import { Chili, Leaf, Cheese, Crunch, Steam } from '../components/CravingIcons';
 
@@ -157,7 +158,7 @@ export default function Home() {
           </div>
           <div className="flex flex-col gap-2 sm:flex-row md:flex-col">
             <a href={business.mapsUrl} target="_blank" rel="noopener noreferrer" className="btn-red"><MapPin className="h-4 w-4" />{t('directions')}</a>
-            <a href={business.googleReviewUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost">⭐ {t('rv_direct')}</a>
+            <button onClick={() => startGoogleReview()} className="btn-ghost">⭐ {t('rv_direct')}</button>
           </div>
         </div>
       </section>

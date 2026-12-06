@@ -13,6 +13,9 @@ export const business = {
   tagline: { en: 'Good Food. Great Mood.', hi: 'बढ़िया खाना। बढ़िया मूड।', hinglish: 'Good Food. Great Mood.' },
   logo: { src: '/brand/logo-128.webp', large: '/brand/logo-512.webp' },
   placeId: PLACE_ID,
+  cid: '4863085621536759037',
+  /** Full place URL (from the Place ID redirect) — the Maps apps open this straight on the listing. */
+  mapsPlaceUrl: 'https://www.google.com/maps/place/The+Hunger+Hub/@30.3574078,78.0935481,17z/data=!4m6!3m5!1s0x3908d79eee8af4ad:0x437d269b68021cfd!8m2!3d30.3574078!4d78.0935481!16s%2Fg%2F11_0wfmccg',
   /** Opens Google's "write a review" dialog for this exact listing. */
   googleReviewUrl: `https://search.google.com/local/writereview?placeid=${PLACE_ID}`,
   /** Opens the listing in Google Maps (directions, photos, hours). */

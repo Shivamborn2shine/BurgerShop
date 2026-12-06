@@ -8,6 +8,7 @@ import { BAD, CLOSERS, GOOD, HIGHLIGHTS, MOODS, MOOD_EMOJI, type Mood } from '..
 import type { ReviewInput } from '../lib/composeReview';
 import { generateReview, type Draft } from '../lib/reviewApi';
 import { business } from '../data/business';
+import { startGoogleReview } from '../lib/googleReview';
 import { useTray } from '../lib/tray';
 import { FoodArt } from '../components/FoodArt';
 import { Breathe, Q, Progress, slide } from '../components/Flow';
@@ -45,7 +46,6 @@ export default function Review() {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e6));
   const [fbOpen, setFbOpen] = useState(false);
   const [copied, setCopied] = useState<'idle' | 'ok' | 'fail'>('idle');
-  const [glMsg, setGlMsg] = useState(false);
   useEffect(() => { setRLang(lang); }, [lang]);
 
   const step: Step = STEPS[i];
@@ -70,13 +70,7 @@ export default function Review() {
 
   const answered = { mood: !!mood, ate: dishIds.length > 0, love: good.length + hl.length > 0, better: bad.length > 0 || allGood, words: note.trim().length > 0, ready: true }[step];
 
-  const copyOpen = async () => {
-    let ok = false;
-    const p = navigator.clipboard?.writeText(text).then(() => (ok = true)).catch(() => (ok = false));
-    if (business.googleReviewUrl) window.open(business.googleReviewUrl, '_blank', 'noopener,noreferrer'); // keep in the same tap
-    else setGlMsg(true);
-    await p; setCopied(ok ? 'ok' : 'fail');
-  };
+  const copyOpen = () => { startGoogleReview(text); setCopied('ok'); };
 
   // most common feelings first, then up to 2 highlights per dish type, then the rest behind "More"
   const loveChips = useMemo(() => {
@@ -156,7 +150,6 @@ export default function Review() {
                 </div>
                 <Draft draft={draft} text={text} setText={setText} busy={busy} onRegen={() => write(seed + 1)} />
                 {copied === 'fail' && <p role="alert" className="mt-2 text-center text-sm font-semibold text-red">{t('copy_fail')}</p>}
-                {glMsg && <p role="status" className="mt-2 text-center text-sm text-brown">{copied === 'ok' ? `${t('copied')} ` : ''}{t('gl_missing')}</p>}
                 <p className="mt-3 text-center text-xs text-brown">⭐ {t('stars_note')}</p>
                 <button onClick={() => setFbOpen(true)} className="mx-auto mt-5 flex items-center gap-1.5 text-xs font-semibold text-brown underline-offset-2 hover:underline"><Lock className="h-3.5 w-3.5" />{t('private_fb')}</button>
               </div>
@@ -256,11 +249,11 @@ function Seg({ items, value, onChange, id }: { items: { id: string; label: strin
 
 function GoogleLink() {
   const { t } = useI18n();
-  const [msg, setMsg] = useState(false);
-  const cls = 'mx-auto mt-8 flex items-center gap-2 text-[13px] font-semibold text-brown underline-offset-4 hover:underline';
-  return business.googleReviewUrl
-    ? <a href={business.googleReviewUrl} target="_blank" rel="noopener noreferrer" className={cls}><GoogleG small />{t('write_own')}</a>
-    : <><button onClick={() => setMsg(true)} className={cls}><GoogleG small />{t('write_own')}</button>{msg && <p className="mt-1 text-center text-xs text-brown">{t('gl_missing')}</p>}</>;
+  return (
+    <button onClick={() => startGoogleReview()} className="mx-auto mt-8 flex items-center gap-2 text-[13px] font-semibold text-brown underline-offset-4 hover:underline">
+      <GoogleG small />{t('write_own')}
+    </button>
+  );
 }
 
 function Draft({ draft, text, setText, busy, onRegen }: { draft: Draft | null; text: string; setText: (s: string) => void; busy: boolean; onRegen: () => void }) {
