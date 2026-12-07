@@ -32,13 +32,13 @@ export interface Category { id: string; name: L10n; emoji: string }
 
 export const categories: Category[] = [
   { id: 'momos', name: { en: 'Momos', hi: 'मोमोज़', hinglish: 'Momos' }, emoji: '🥟' },
-  { id: 'burgers', name: { en: 'Burgers, Wraps & Sandwiches', hi: 'बर्गर, रैप और सैंडविच', hinglish: 'Burgers, Wraps & Sandwiches' }, emoji: '🍔' },
   { id: 'chinese', name: { en: 'Chinese & Pasta', hi: 'चाइनीज़ और पास्ता', hinglish: 'Chinese & Pasta' }, emoji: '🍜' },
+  { id: 'shakes', name: { en: 'Cold Coffee & Shakes', hi: 'कोल्ड कॉफ़ी और शेक', hinglish: 'Cold Coffee & Shakes' }, emoji: '🥤' },
+  { id: 'burgers', name: { en: 'Burgers, Wraps & Sandwiches', hi: 'बर्गर, रैप और सैंडविच', hinglish: 'Burgers, Wraps & Sandwiches' }, emoji: '🍔' },
   { id: 'snacks', name: { en: 'Fries & Maggi', hi: 'फ्राइज़ और मैगी', hinglish: 'Fries & Maggi' }, emoji: '🍟' },
   { id: 'meals', name: { en: 'Thali & Bowls', hi: 'थाली और बाउल', hinglish: 'Thali & Bowls' }, emoji: '🍛' },
   { id: 'breakfast', name: { en: 'Breakfast & Chai', hi: 'नाश्ता और चाय', hinglish: 'Breakfast & Chai' }, emoji: '🫓' },
   { id: 'soup', name: { en: 'Soups', hi: 'सूप', hinglish: 'Soups' }, emoji: '🥣' },
-  { id: 'shakes', name: { en: 'Cold Coffee & Shakes', hi: 'कोल्ड कॉफ़ी और शेक', hinglish: 'Cold Coffee & Shakes' }, emoji: '🥤' },
 ];
 
 const v = (id: string, en: string, hi: string, rupees: number, available = true): Variant =>
@@ -63,7 +63,7 @@ const momoAnatomy = (filling: L10n): AnatomyLayer[] => [
   { key: 'chutney', label: { en: 'Red chilli chutney', hi: 'लाल मिर्च चटनी', hinglish: 'Laal mirchi chutney' }, note: { en: 'Served on the side — spicy!', hi: 'साथ में परोसी जाती है — तीखी!', hinglish: 'Side mein milti hai — teekhi!' } },
 ];
 
-export const dishes: Dish[] = [
+const MENU: Dish[] = [
   { id: 'm1', slug: 'steam-momos', category: 'momos', diet: 'veg', featured: true, tags: ['steamed', 'mild', 'light', 'snack'], aliases: ['momo', 'steam momo', 'steamed momos'],
     name: { en: 'Steam Momos', hi: 'स्टीम मोमोज़', hinglish: 'Steam Momos' },
     desc: { en: 'Classic steamed veg momos.', hi: 'क्लासिक स्टीम्ड वेज मोमोज़।', hinglish: 'Classic steamed veg momos.' },
@@ -277,6 +277,18 @@ export const dishes: Dish[] = [
     desc: { en: 'KitKat shake.', hi: 'किटकैट शेक।', hinglish: 'KitKat shake.' },
     art: { kind: 'shake', flavour: 'kitkat' }, variants: soon('d8-r', 100) },
 ];
+
+/**
+ * Owner: momos, cold coffee, noodles and pasta are ordered most often.
+ * This order drives the "Most ordered" section, the home featured row, the review picker and
+ * tie-breaks everywhere; every other dish keeps its printed-menu order.
+ */
+export const POPULAR = ['m1', 'm5', 'm3', 'm4', 'm2', 'm6', 'd1', 'd3', 'c3', 'c2', 'c4', 'c5', 'c6'];
+const rank = (id: string) => { const i = POPULAR.indexOf(id); return i < 0 ? Infinity : i; };
+export const isPopular = (id: string) => POPULAR.includes(id);
+/** Stable sort: popular dishes first (in POPULAR order), the rest exactly as printed. */
+export const dishes: Dish[] = [...MENU].sort((a, b) => rank(a.id) - rank(b.id));
+export const popularDishes = () => POPULAR.map((id) => dishes.find((d) => d.id === id)!).filter((d) => d && !d.comingSoon);
 
 export const dishById = (id: string) => dishes.find((d) => d.id === id);
 export const dishBySlug = (slug: string) => dishes.find((d) => d.slug === slug);

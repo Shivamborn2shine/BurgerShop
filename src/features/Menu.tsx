@@ -2,7 +2,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion, LayoutGroup } from 'framer-motion';
 import { LayoutGrid, List, Search, X } from 'lucide-react';
-import { categories, dishes, tx, type Dish } from '../data/menu';
+import { categories, dishes, isPopular, tx, type Category, type Dish } from '../data/menu';
 import { useI18n } from '../i18n/I18n';
 import { DishCard, AddButton } from '../components/DishCard';
 import { DemoBadge, DietMark } from '../components/bits';
@@ -31,7 +31,14 @@ export default function Menu() {
     });
   }, [q, cat, availOnly]);
 
-  const grouped = categories.map((c) => ({ c, items: results.filter((d) => d.category === c.id).sort((a, b) => Number(!!a.comingSoon) - Number(!!b.comingSoon)) })).filter((g) => g.items.length);
+  const soonLast = (a: Dish, b: Dish) => Number(!!a.comingSoon) - Number(!!b.comingSoon);
+  // Under "All": a Most-ordered section first (momos → cold coffee → noodles → pasta), then every category with the remaining dishes.
+  const popularHere = cat === 'all' ? results.filter((d) => isPopular(d.id) && !d.comingSoon) : [];
+  const shown = new Set(popularHere.map((d) => d.id));
+  const grouped = [
+    ...(popularHere.length ? [{ c: { id: 'popular', name: { en: t('most_ordered') }, emoji: '🔥' } as Category, items: popularHere }] : []),
+    ...categories.map((c) => ({ c, items: results.filter((d) => d.category === c.id && !shown.has(d.id)).sort(soonLast) })),
+  ].filter((g) => g.items.length);
   const setCat = (id: string) => { const p = new URLSearchParams(params); if (id === 'all') p.delete('cat'); else p.set('cat', id); setParams(p, { replace: true }); };
   const clear = () => { setQ(''); setAvailOnly(false); setCat('all'); };
 

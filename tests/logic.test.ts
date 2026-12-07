@@ -90,3 +90,19 @@ describe('google review handoff', () => {
     expect(BigInt('0x437d269b68021cfd').toString()).toBe(business.cid);
   });
 });
+
+import { categories, popularDishes } from '../src/data/menu';
+describe('popular ordering', () => {
+  it('lists momos → cold coffee → noodles → pasta, all servable', () => {
+    const p = popularDishes();
+    const kinds = p.map((d) => (d.category === 'momos' ? 'momo' : d.category === 'shakes' ? 'coffee' : /pasta/.test(d.slug) ? 'pasta' : 'noodles'));
+    expect([...new Set(kinds)]).toEqual(['momo', 'coffee', 'noodles', 'pasta']);
+    expect(p.every((d) => !d.comingSoon)).toBe(true);
+  });
+  it('puts popular dishes first inside their category and keeps the rest in printed order', () => {
+    const chinese = dishes.filter((d) => d.category === 'chinese').map((d) => d.slug);
+    expect(chinese.slice(0, 5)).toEqual(['hakka-noodles', 'veg-noodles', 'chilli-garlic-noodles', 'white-sauce-pasta', 'red-sauce-pasta']);
+    expect(chinese[5]).toBe('veg-fried-rice');
+    expect(categories.slice(0, 3).map((c) => c.id)).toEqual(['momos', 'chinese', 'shakes']);
+  });
+});

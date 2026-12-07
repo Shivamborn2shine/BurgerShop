@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, Copy, Lock, Pencil, RefreshCw, X } from 'lucide-react';
 import { useI18n, LANGS } from '../i18n/I18n';
-import { categories, dishes, findVariant, tx, type Lang } from '../data/menu';
+import { categories, dishes, findVariant, isPopular, popularDishes, tx, type Lang } from '../data/menu';
 import { BAD, CLOSERS, GOOD, HIGHLIGHTS, MOODS, MOOD_EMOJI, type Mood } from '../data/reviewChips';
 import type { ReviewInput } from '../lib/composeReview';
 import { generateReview, type Draft } from '../lib/reviewApi';
@@ -201,34 +201,56 @@ function Chips({ chips, sel, onTog, lang, limit, dark }: { chips: { id: string; 
   );
 }
 
+function DishTile({ d, on, onToggle, lang }: { d: (typeof dishes)[number]; on: boolean; onToggle: (id: string) => void; lang: Lang }) {
+  return (
+    <motion.button whileTap={{ scale: 0.95 }} onClick={() => onToggle(d.id)} aria-pressed={on}
+      className={`relative flex items-center gap-2 rounded-2xl border-2 p-2 pr-3 text-left transition-colors ${on ? 'border-red bg-red/5' : 'border-transparent bg-paper shadow-card'}`}>
+      <FoodArt art={d.art} className="h-11 w-11 shrink-0" />
+      <span className="text-[13px] font-bold leading-tight">{tx(d.name, lang)}</span>
+      <AnimatePresence>{on && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-red text-cream"><Check className="h-3 w-3" strokeWidth={3} /></motion.span>}</AnimatePresence>
+    </motion.button>
+  );
+}
+
 function DishPicker({ selected, onToggle }: { selected: string[]; onToggle: (id: string) => void }) {
-  const { lang } = useI18n();
-  const [cat, setCat] = useState(categories[0].id);
+  const { lang, t } = useI18n();
+  const [cat, setCat] = useState('all');
+  const servable = dishes.filter((d) => !d.comingSoon);
+  const tabs = [{ id: 'all', emoji: '✨', label: t('all') }, ...categories.map((c) => ({ id: c.id, emoji: c.emoji, label: tx(c.name, lang) }))];
+  const popular = popularDishes();
+  const rest = servable.filter((d) => !isPopular(d.id));
   return (
     <div className="mt-5">
-      <div className="hscroll -mx-4 flex gap-2  px-4 pb-1">
-        {categories.map((c) => {
-          const n = selected.filter((id) => dishes.find((d) => d.id === id)?.category === c.id).length;
+      <div className="hscroll -mx-4 flex gap-2 px-4 pb-1">
+        {tabs.map((c) => {
+          const n = c.id === 'all' ? selected.length : selected.filter((id) => dishes.find((d) => d.id === id)?.category === c.id).length;
           return (
             <button key={c.id} onClick={() => setCat(c.id)} className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-bold transition-colors ${cat === c.id ? 'bg-char text-cream' : 'bg-paper text-brown'}`}>
-              {c.emoji} {tx(c.name, lang)}
+              {c.emoji} {c.label}
               {n > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red px-1 text-[11px] text-cream">{n}</span>}
             </button>
           );
         })}
       </div>
-      <motion.div key={cat} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3 grid grid-cols-2 gap-2.5">
-        {dishes.filter((d) => d.category === cat && !d.comingSoon).map((d) => {
-          const on = selected.includes(d.id);
-          return (
-            <motion.button key={d.id} whileTap={{ scale: 0.95 }} onClick={() => onToggle(d.id)} aria-pressed={on}
-              className={`relative flex items-center gap-2 rounded-2xl border-2 p-2 pr-3 text-left transition-colors ${on ? 'border-red bg-red/5' : 'border-transparent bg-paper shadow-card'}`}>
-              <FoodArt art={d.art} className="h-11 w-11 shrink-0" />
-              <span className="text-[13px] font-bold leading-tight">{tx(d.name, lang)}</span>
-              <AnimatePresence>{on && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-red text-cream"><Check className="h-3 w-3" strokeWidth={3} /></motion.span>}</AnimatePresence>
-            </motion.button>
-          );
-        })}
+      <motion.div key={cat} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3">
+        {cat === 'all' ? (
+          <>
+            <div className="mb-2 text-[11px] font-extrabold uppercase tracking-wider text-red">🔥 {t('most_ordered')}</div>
+            <div className="grid grid-cols-2 gap-2.5">{popular.map((d) => <DishTile key={d.id} d={d} on={selected.includes(d.id)} onToggle={onToggle} lang={lang} />)}</div>
+            {categories.map((c) => {
+              const items = rest.filter((d) => d.category === c.id);
+              if (!items.length) return null;
+              return (
+                <div key={c.id} className="mt-5">
+                  <div className="mb-2 text-[11px] font-extrabold uppercase tracking-wider text-brown">{c.emoji} {tx(c.name, lang)}</div>
+                  <div className="grid grid-cols-2 gap-2.5">{items.map((d) => <DishTile key={d.id} d={d} on={selected.includes(d.id)} onToggle={onToggle} lang={lang} />)}</div>
+                </div>
+              );
+            })}
+          </>
+        ) : (
+          <div className="grid grid-cols-2 gap-2.5">{servable.filter((d) => d.category === cat).map((d) => <DishTile key={d.id} d={d} on={selected.includes(d.id)} onToggle={onToggle} lang={lang} />)}</div>
+        )}
       </motion.div>
     </div>
   );

@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Instagram, MapPin, MessageCircle, Phone, Share2, Sparkles, Clock } from 'lucide-react';
 import { useI18n } from '../i18n/I18n';
 import { business } from '../data/business';
-import { categories, dishById, dishes, tx } from '../data/menu';
+import { categories, dishById, dishes, popularDishes, tx } from '../data/menu';
 import { ART_BG, FoodArt } from '../components/FoodArt';
 import { DishCard } from '../components/DishCard';
 import { Anatomy } from '../components/Anatomy';
@@ -28,7 +28,7 @@ const catArt = (id: string) => dishById(CAT_PICK[id] ?? '')?.art ?? dishes.find(
 export default function Home() {
   const { t, lang } = useI18n();
   const table = getTable();
-  const featured = dishes.filter((d) => d.featured);
+  const featured = popularDishes().slice(0, 8);
   const share = async () => {
     const data = { title: business.name, url: window.location.origin };
     try { if (navigator.share) await navigator.share(data); else await navigator.clipboard.writeText(data.url); } catch { /* user cancelled */ }
