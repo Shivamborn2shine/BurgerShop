@@ -7,6 +7,7 @@ import { categories, dishes, findVariant, isPopular, popularDishes, tx, type Lan
 import { BAD, CLOSERS, GOOD, HIGHLIGHTS, MOODS, MOOD_EMOJI, type Mood } from '../data/reviewChips';
 import type { ReviewInput } from '../lib/composeReview';
 import { generateReview, type Draft } from '../lib/reviewApi';
+import { fingerprint, isUsed, markUsed } from '../lib/reviewMemory';
 import { business } from '../data/business';
 import { startGoogleReview } from '../lib/googleReview';
 import { useTray } from '../lib/tray';
@@ -60,17 +61,21 @@ export default function Review() {
   // the review writes itself when the last screen opens, and again when language/length change
   const input: ReviewInput = { dishIds, mood, good, bad, highlights: hl, note, lang: rLang, length };
   const reqRef = useRef(0);
+  // Never repeat: skip anything this phone already copied/submitted, or already showed in this session.
+  const shown = useRef(new Set<string>());
+  const isTaken = (t: string) => shown.current.has(fingerprint(t)) || isUsed(t);
   const write = async (s: number) => {
     const id = ++reqRef.current; setBusy(true); setCopied('idle');
-    const d = await generateReview(input, s);
+    const d = await generateReview(input, s, isTaken);
     if (id !== reqRef.current) return;
-    setDraft(d); setText(d.text); setSeed(s); setBusy(false);
+    shown.current.add(fingerprint(d.text));
+    setDraft(d); setText(d.text); setSeed(d.seed); setBusy(false);
   };
   useEffect(() => { if (step === 'ready') void write(seed); }, [step, rLang, length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const answered = { mood: !!mood, ate: dishIds.length > 0, love: good.length + hl.length > 0, better: bad.length > 0 || allGood, words: note.trim().length > 0, ready: true }[step];
 
-  const copyOpen = () => { startGoogleReview(text); setCopied('ok'); };
+  const copyOpen = () => { markUsed(text); startGoogleReview(text); setCopied('ok'); };
 
   // most common feelings first, then up to 2 highlights per dish type, then the rest behind "More"
   const loveChips = useMemo(() => {
@@ -327,7 +332,7 @@ function CopyBtn({ text }: { text: string }) {
   const { t } = useI18n();
   const [s, setS] = useState<'idle' | 'ok' | 'fail'>('idle');
   return (
-    <button onClick={() => navigator.clipboard?.writeText(text).then(() => setS('ok'), () => setS('fail'))} className="flex flex-1 items-center justify-center gap-1.5 py-3 text-[13px] font-bold text-char">
+    <button onClick={() => { markUsed(text); navigator.clipboard?.writeText(text).then(() => setS('ok'), () => setS('fail')); }} className="flex flex-1 items-center justify-center gap-1.5 py-3 text-[13px] font-bold text-char">
       {s === 'ok' ? <><Check className="h-4 w-4 text-leaf" />{t('copied')}</> : <><Copy className="h-4 w-4" />{t('copy')}</>}
     </button>
   );

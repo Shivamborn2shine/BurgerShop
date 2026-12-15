@@ -29,6 +29,7 @@ vercel dev         # optional: runs /api/review locally with GROQ_API_KEY in .en
 | i18n | English, हिन्दी, Hinglish. Language choice is saved in local storage. |
 
 ### How the review stays smart *and* honest
+- **Never the same review twice:** large phrase banks and shuffled sentence shapes give hundreds of wordings for the same picks in each language. The phone stores only fingerprints (short hashes) of reviews it copied, never the text. New drafts and "New version" skip anything already used or already shown.
 - Every chip is a statement from the customer. The composer and the AI only rephrase what the customer picked, plus the note they typed.
 - Negative chips stay in the draft. The mood sets the tone. Positive, mixed and negative visits all get the same Google button. No star gate.
 - "I'd come back" and "I'd recommend" appear only if the customer picks them.

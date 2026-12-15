@@ -106,3 +106,39 @@ describe('popular ordering', () => {
     expect(categories.slice(0, 3).map((c) => c.id)).toEqual(['momos', 'chinese', 'shakes']);
   });
 });
+
+import { fingerprint } from '../src/lib/reviewMemory';
+import { uniqueLocal } from '../src/lib/reviewApi';
+describe('review variety & never-repeat', () => {
+  const same: ReviewInput = { ...base, mood: 'loved', dishIds: ['m5', 'd1'], good: ['taste', 'service'], highlights: ['h-wrap'] };
+  it('gives many different wordings for the very same picks, in every language', () => {
+    for (const lang of ['en', 'hinglish', 'hi'] as const) {
+      for (const length of ['short', 'detailed'] as const) {
+        const texts = Array.from({ length: 300 }, (_, s) => composeReview({ ...same, lang, length }, s));
+        expect(new Set(texts.map(fingerprint)).size).toBeGreaterThan(lang === 'hi' ? 100 : 150);
+      }
+    }
+  });
+  it('stays honest across hundreds of variations', () => {
+    for (let s = 0; s < 300; s++) {
+      const pos = composeReview({ ...same, length: s % 2 ? 'short' : 'detailed' }, s);
+      expect(pos).toContain('The Hunger Hub');
+      expect(pos).not.toMatch(/come back|be back|recommend|₹|best in/i);
+      const neg = composeReview({ ...base, mood: 'meh', bad: ['slow', 'pricey'], length: s % 2 ? 'short' : 'detailed' }, s);
+      expect(neg).toMatch(/wait|longer/); expect(neg).toMatch(/pricey|lower/);
+      expect(neg).not.toMatch(/loved|amazing|fantastic|great experience|Must say/i);
+    }
+  });
+  it('never repeats a wording that was already used', () => {
+    const taken = new Set<string>();
+    for (let n = 0; n < 200; n++) {
+      const { text } = uniqueLocal(same, 7, (t) => taken.has(fingerprint(t)));
+      expect(taken.has(fingerprint(text))).toBe(false);
+      taken.add(fingerprint(text));
+    }
+    expect(taken.size).toBe(200);
+  });
+  it('fingerprints ignore case, spacing and punctuation', () => {
+    expect(fingerprint('Loved the momos at The Hunger Hub!')).toBe(fingerprint('loved the  momos at the hunger hub.'));
+  });
+});
