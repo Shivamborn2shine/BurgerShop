@@ -280,7 +280,7 @@ function Paratha({ style }: { style: string }) {
 }
 
 /* ---------- cups: chai, masala chai, coffee ---------- */
-const CUP: Record<string, string> = { chai: '#C08A54', masala: '#B07444', coffee: '#6B3E26', chocolate: '#4E2A18' };
+const CUP: Record<string, string> = { chai: '#C08A54', masala: '#B07444', coffee: '#6B3E26', black: '#2E1A10', chocolate: '#4E2A18' };
 function Cup({ drink }: { drink: string }) {
   return (
     <g>
@@ -300,6 +300,68 @@ function Cup({ drink }: { drink: string }) {
   );
 }
 
+/* ---------- specials: spring rolls, kababs, malai chaap ---------- */
+function Plate({ children }: { children: React.ReactNode }) {
+  return (
+    <g>
+      <ellipse cx="120" cy="196" rx="104" ry="10" fill="#000" opacity=".1" />
+      <ellipse cx="120" cy="170" rx="104" ry="30" fill="#FFFCF6" stroke="#E6D8CA" strokeWidth="2" />
+      <ellipse cx="120" cy="166" rx="84" ry="22" fill="#F4EDE2" />
+      {children}
+    </g>
+  );
+}
+function Roll() {
+  return (
+    <Plate>
+      {[[62, 128, -18], [104, 120, -8], [146, 126, 6]].map(([x, y, r], i) => (
+        <g key={i} transform={`rotate(${r} ${x + 30} ${y + 14})`}>
+          <rect x={x} y={y} width="62" height="26" rx="13" fill="#D9963E" />
+          <rect x={x} y={y} width="62" height="12" rx="6" fill="#EDB765" />
+          {[12, 28, 44].map((d) => <path key={d} d={`M${x + d} ${y + 3} l6 20`} stroke="#B8752A" strokeWidth="2" strokeLinecap="round" opacity=".7" />)}
+          <ellipse cx={x + 62} cy={y + 13} rx="6" ry="12" fill="#C9832F" />
+          <ellipse cx={x + 62} cy={y + 13} rx="3.5" ry="8" fill="#7DAA4A" />
+        </g>
+      ))}
+      <g><ellipse cx="190" cy="172" rx="18" ry="7" fill="#B9232F" /><ellipse cx="190" cy="170" rx="14" ry="5" fill="#D8452A" /></g>
+      {[[70, 176, '#5DAA3A'], [84, 180, '#E0702A']].map(([x, y, c], i) => <rect key={i} x={x as number} y={y as number} width="9" height="4" rx="2" fill={c as string} />)}
+    </Plate>
+  );
+}
+function Kabab() {
+  return (
+    <Plate>
+      {[[60, 140], [100, 130], [140, 138], [82, 158], [124, 156]].map(([x, y], i) => (
+        <g key={i}>
+          <ellipse cx={x + 18} cy={y + 8} rx="22" ry="12" fill="#7A3E1C" />
+          <ellipse cx={x + 18} cy={y + 5} rx="22" ry="12" fill="#A4582A" />
+          {[[-8, 2], [4, -2], [12, 6]].map(([dx, dy], k) => <circle key={k} cx={x + 18 + dx} cy={y + 5 + dy} r="1.8" fill="#5DAA3A" />)}
+          <path d={`M${x + 4} ${y + 2} q14 -8 28 0`} stroke="#C98552" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity=".7" />
+        </g>
+      ))}
+      <path d="M176 150 q10 -18 22 -6 q-4 16 -22 6Z" fill="#E8D25A" />
+      {[[52, 172], [190, 168], [170, 182]].map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx="9" ry="3" fill="#9B2C6D" opacity=".85" />)}
+    </Plate>
+  );
+}
+function Chaap() {
+  return (
+    <Plate>
+      <path d="M40 150 Q120 118 200 150 Q196 176 120 182 Q44 176 40 150Z" fill="#F6E7C8" />
+      {[[56, 132], [92, 124], [128, 124], [164, 130]].map(([x, y], i) => (
+        <g key={i} transform={`rotate(${-12 + i * 8} ${x + 14} ${y + 16})`}>
+          <rect x={x} y={y} width="30" height="34" rx="8" fill="#E2B06A" />
+          {[8, 16, 24].map((d) => <path key={d} d={`M${x + 3} ${y + d} h24`} stroke="#B97A34" strokeWidth="2.2" strokeLinecap="round" />)}
+          <path d={`M${x + 15} ${y - 6} v8`} stroke="#8B5520" strokeWidth="4" strokeLinecap="round" />
+        </g>
+      ))}
+      <path d="M60 150 q30 10 60 4 t60 -2" stroke="#FFFBF2" strokeWidth="6" fill="none" strokeLinecap="round" />
+      {[[82, 156], [120, 150], [156, 158], [104, 164]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.4" fill="#3E8A2A" />)}
+      {[[70, 146, '#9B2C6D'], [176, 152, '#9B2C6D']].map(([x, y, c], i) => <ellipse key={i} cx={x as number} cy={y as number} rx="8" ry="3" fill={c as string} />)}
+    </Plate>
+  );
+}
+
 export function FoodArt({ art, className, title }: { art: Art; className?: string; title?: string }) {
   return (
     <svg viewBox="0 0 240 220" className={className} role="img" aria-label={title ?? 'Illustration'}>
@@ -309,6 +371,9 @@ export function FoodArt({ art, className, title }: { art: Art; className?: strin
       {art.kind === 'fries' && <Fries style={art.style} />}
       {art.kind === 'wrap' && <Wrap />}
       {art.kind === 'sandwich' && <Sandwich />}
+      {art.kind === 'roll' && <Roll />}
+      {art.kind === 'kabab' && <Kabab />}
+      {art.kind === 'chaap' && <Chaap />}
       {art.kind === 'shake' && <Shake flavour={art.flavour} />}
       {art.kind === 'bowl' && <Bowl fill={art.fill} />}
       {art.kind === 'thali' && <Thali paneer={art.paneer} />}
@@ -319,6 +384,7 @@ export function FoodArt({ art, className, title }: { art: Art; className?: strin
 }
 
 export const ART_BG: Record<string, string> = {
-  momos: 'from-[#F6EEDF] to-[#EAD9BE]', burgers: 'from-[#FDE3CF] to-[#F8C9A8]', chinese: 'from-[#FBE6D3] to-[#F2C9A4]', snacks: 'from-[#FFF0C9] to-[#F9D98A]',
-  meals: 'from-[#EEF2DE] to-[#D9E4BC]', breakfast: 'from-[#FBEBD2] to-[#F2D3A6]', soup: 'from-[#FCE4CF] to-[#F4C59B]', shakes: 'from-[#F9E1E6] to-[#F1C3CD]',
+  momos: 'from-[#F6EEDF] to-[#EAD9BE]', chinese: 'from-[#FBE6D3] to-[#F2C9A4]', pasta: 'from-[#FFF0C9] to-[#F9D98A]', burgers: 'from-[#FDE3CF] to-[#F8C9A8]',
+  wraps: 'from-[#F7EBD6] to-[#EDD3A9]', sandwiches: 'from-[#FFF3D6] to-[#F6DDA0]', specials: 'from-[#F9E1E6] to-[#F1C3CD]', fries: 'from-[#FFF0C9] to-[#F9D98A]',
+  bowls: 'from-[#EEF2DE] to-[#D9E4BC]', breakfast: 'from-[#FBEBD2] to-[#F2D3A6]', soup: 'from-[#FCE4CF] to-[#F4C59B]',
 };

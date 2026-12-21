@@ -2,7 +2,7 @@ import type { Lang } from '../data/menu';
 
 const en = {
   cv_kind: 'What are you in the mood for?', cv_kind_sub: 'Pick one — we’ll do the rest.',
-  t_snack: 'Quick snack', t_meal: 'Proper meal', t_drink: 'Something to sip', d_snack: 'Momos, fries, burgers', d_meal: 'Noodles, thali, paratha', d_drink: 'Chai, cold coffee, shakes',
+  t_snack: 'Quick snack', t_meal: 'Proper meal', t_drink: 'Something to sip', d_snack: 'Momos, fries, burgers', d_meal: 'Noodles, bowls, paratha', d_drink: 'Chai & hot coffee',
   pure_veg: '100% Veg', coming_soon: 'Coming soon',
   gh_copied: 'Review copied ✓', gh_opening: 'Opening Google Maps…', gh_not_copied: 'Couldn’t copy automatically — long-press your review below and tap Copy.',
   gh_s1: 'Google Maps opens on The Hunger Hub', gh_s2: 'Tap the stars under “Rate and review”', gh_s3: 'Long-press the text box → Paste → Post', gh_again: 'Open Google Maps', gh_web: 'Use browser instead', gh_done: 'Done',
@@ -23,7 +23,7 @@ const en = {
   q_ready: 'Your review is ready', q_ready_sub: 'Read it, tweak anything, then post it on Google.',
   cont: 'Continue', skip_step: 'Skip', more_opts: 'More options', fewer_opts: 'Fewer options', write_own: 'Or write your own on Google', from_tray: 'From your tray',
   nav_home: 'Home', nav_menu: 'Menu', nav_tray: 'Tray', nav_review: 'Review',
-  hero_sub: 'Momos, burgers, noodles, thali & more — all pure veg.',
+  hero_sub: 'Momos, burgers, noodles, wraps & more — all pure veg.',
   cta_menu: 'Explore menu', cta_review: 'Share experience', cta_craving: 'Find my craving',
   table_at: "You're at", demo_badge: 'Demo menu · sample prices',
   featured: 'Most ordered', featured_sub: 'Guest favourites', most_ordered: 'Most ordered',
@@ -61,7 +61,7 @@ export type Key = keyof typeof en;
 
 const hi: Partial<Record<Key, string>> = {
   cv_kind: 'आज क्या मन है?', cv_kind_sub: 'एक चुनें — बाकी हम कर देंगे।',
-  t_snack: 'हल्का स्नैक', t_meal: 'पूरा खाना', t_drink: 'कुछ पीने को', d_snack: 'मोमोज़, फ्राइज़, बर्गर', d_meal: 'नूडल्स, थाली, पराठा', d_drink: 'चाय, कोल्ड कॉफ़ी, शेक',
+  t_snack: 'हल्का स्नैक', t_meal: 'पूरा खाना', t_drink: 'कुछ पीने को', d_snack: 'मोमोज़, फ्राइज़, बर्गर', d_meal: 'नूडल्स, बाउल, पराठा', d_drink: 'चाय और गरम कॉफ़ी',
   gh_copied: 'रिव्यू कॉपी हो गया ✓', gh_opening: 'Google Maps खुल रहा है…', gh_not_copied: 'अपने-आप कॉपी नहीं हुआ — नीचे रिव्यू पर देर तक दबाएँ और Copy करें।',
   gh_s1: 'Google Maps में The Hunger Hub खुलेगा', gh_s2: '“Rate and review” के नीचे स्टार पर टैप करें', gh_s3: 'टेक्स्ट बॉक्स पर देर तक दबाएँ → Paste → Post', gh_again: 'Google Maps खोलें', gh_web: 'ब्राउज़र में खोलें', gh_done: 'हो गया',
   pure_veg: '100% शाकाहारी', coming_soon: 'जल्द आ रहा है',
@@ -82,7 +82,7 @@ const hi: Partial<Record<Key, string>> = {
   q_ready: 'आपका रिव्यू तैयार है', q_ready_sub: 'पढ़ें, चाहें तो बदलें, फिर Google पर पोस्ट करें।',
   cont: 'आगे बढ़ें', skip_step: 'स्किप', more_opts: 'और विकल्प', fewer_opts: 'कम विकल्प', write_own: 'या Google पर खुद लिखें', from_tray: 'आपकी ट्रे से',
   nav_home: 'होम', nav_menu: 'मेन्यू', nav_tray: 'ट्रे', nav_review: 'रिव्यू',
-  hero_sub: 'मोमोज़, बर्गर, नूडल्स, थाली और भी बहुत कुछ — सब शुद्ध शाकाहारी।',
+  hero_sub: 'मोमोज़, बर्गर, नूडल्स, रैप और भी बहुत कुछ — सब शुद्ध शाकाहारी।',
   cta_menu: 'मेन्यू देखें', cta_review: 'अनुभव साझा करें', cta_craving: 'मेरी क्रेविंग खोजें', table_at: 'आप यहाँ हैं', demo_badge: 'डेमो मेन्यू · सैंपल कीमतें',
   featured: 'सबसे ज़्यादा ऑर्डर', most_ordered: 'सबसे ज़्यादा ऑर्डर', featured_sub: 'मेहमानों की पसंद', anatomy_title: 'परफ़ेक्ट बाइट के अंदर', anatomy_sub: 'लेयर पर टैप करें',
   view_details: 'विवरण', add: 'जोड़ें', added: 'जुड़ गया', sold_out: 'ख़त्म',
@@ -110,7 +110,7 @@ const hi: Partial<Record<Key, string>> = {
 
 const hinglish: Partial<Record<Key, string>> = {
   cv_kind: 'Aaj kya mann hai?', cv_kind_sub: 'Ek chuno — baaki hum kar denge.',
-  t_snack: 'Quick snack', t_meal: 'Pura khaana', t_drink: 'Kuch peene ko', d_snack: 'Momos, fries, burgers', d_meal: 'Noodles, thali, paratha', d_drink: 'Chai, cold coffee, shakes',
+  t_snack: 'Quick snack', t_meal: 'Pura khaana', t_drink: 'Kuch peene ko', d_snack: 'Momos, fries, burgers', d_meal: 'Noodles, bowls, paratha', d_drink: 'Chai aur garam coffee',
   gh_copied: 'Review copy ho gaya ✓', gh_opening: 'Google Maps khul raha hai…', gh_not_copied: 'Auto copy nahi hua — neeche review pe long-press karke Copy karo.',
   gh_s1: 'Google Maps mein The Hunger Hub khulega', gh_s2: '“Rate and review” ke neeche stars pe tap karo', gh_s3: 'Text box pe long-press → Paste → Post', gh_again: 'Google Maps kholo', gh_web: 'Browser mein kholo', gh_done: 'Ho gaya',
   pure_veg: '100% Veg', coming_soon: 'Jaldi aa raha hai',
@@ -130,7 +130,7 @@ const hinglish: Partial<Record<Key, string>> = {
   q_words: 'Apni taraf se ek line add karein?', q_words_sub: 'Optional — ek personal line review ko real banati hai.', words_ph: 'Jaise: college ke baad dosto ke saath perfect jagah…',
   q_ready: 'Aapka review ready hai', q_ready_sub: 'Padho, kuch bhi badlo, phir Google pe post karo.',
   cont: 'Aage chalo', skip_step: 'Skip', more_opts: 'Aur options', fewer_opts: 'Kam options', write_own: 'Ya Google pe khud likho', from_tray: 'Aapki tray se',
-  hero_sub: 'Momos, burgers, noodles, thali aur bahut kuch — sab pure veg.',
+  hero_sub: 'Momos, burgers, noodles, wraps aur bahut kuch — sab pure veg.',
   cta_menu: 'Menu dekho', cta_review: 'Experience share karo', cta_craving: 'Meri craving dhoondo', table_at: 'Aap ho', demo_badge: 'Demo menu · sample prices',
   featured: 'Sabse zyada order', featured_sub: 'Sabki favourite', most_ordered: 'Sabse zyada order', anatomy_title: 'Perfect bite ke andar', anatomy_sub: 'Layer pe tap karo',
   view_details: 'Details', add: 'Add', added: 'Add ho gaya', sold_out: 'Khatam',

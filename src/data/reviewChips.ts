@@ -70,18 +70,20 @@ export const HIGHLIGHTS: Record<string, Chip[]> = {
     { id: 'h-chutney', emoji: '🌶️', label: { en: 'Killer chutney', hi: 'कमाल की चटनी', hinglish: 'Chutney kamaal' }, say: { en: ['the red chutney was the star'], hi: ['लाल चटनी कमाल की थी'], hinglish: ['laal chutney toh kamaal thi'] } },
     { id: 'h-crunch', emoji: '✨', label: { en: 'Super crunchy', hi: 'बहुत कुरकुरे', hinglish: 'Super crunchy' }, say: { en: ['the fried momos were perfectly crunchy'], hi: ['फ्राइड मोमोज़ एकदम कुरकुरे थे'], hinglish: ['fried momos ekdum crunchy the'] } },
   ],
-  snacks: [
+  fries: [
     { id: 'h-fries', emoji: '🍟', label: { en: 'Crispy fries', hi: 'कुरकुरी फ्राइज़', hinglish: 'Crispy fries' }, say: { en: ['the fries were crispy and golden'], hi: ['फ्राइज़ कुरकुरी और सुनहरी थीं'], hinglish: ['fries crispy aur golden thi'] } },
     { id: 'h-masala', emoji: '🔥', label: { en: 'Perfect seasoning', hi: 'परफ़ेक्ट मसाला', hinglish: 'Masala perfect' }, say: { en: ['the seasoning on the fries was perfect'], hi: ['फ्राइज़ पर मसाला एकदम सही था'], hinglish: ['fries pe masala ekdum perfect tha'] } },
+  ],
+  pasta: [
+    { id: 'h-pasta', emoji: '🍝', label: { en: 'Creamy pasta', hi: 'क्रीमी पास्ता', hinglish: 'Creamy pasta' }, say: { en: ['the pasta was rich and saucy'], hi: ['पास्ता क्रीमी और सॉस से भरपूर था'], hinglish: ['pasta creamy aur saucy tha'] } },
     { id: 'h-maggi', emoji: '🍜', label: { en: 'Maggi like home', hi: 'घर जैसी मैगी', hinglish: 'Ghar jaisi Maggi' }, say: { en: ['the Maggi tasted just like home'], hi: ['मैगी बिल्कुल घर जैसी लगी'], hinglish: ['Maggi bilkul ghar jaisi thi'] } },
   ],
   chinese: [
     { id: 'h-wok', emoji: '🥢', label: { en: 'Great wok flavour', hi: 'बढ़िया चाइनीज़ स्वाद', hinglish: 'Mast Chinese taste' }, say: { en: ['the noodles had a great wok flavour'], hi: ['नूडल्स का चाइनीज़ स्वाद बढ़िया था'], hinglish: ['noodles ka Chinese taste ekdum mast tha'] } },
     { id: 'h-notoily', emoji: '🍜', label: { en: 'Not too oily', hi: 'ज़्यादा तेल नहीं', hinglish: 'Zyada oily nahi' }, say: { en: ['it wasn’t too oily'], hi: ['ज़्यादा तेल वाला नहीं था'], hinglish: ['zyada oily nahi tha'] } },
-    { id: 'h-pasta', emoji: '🍝', label: { en: 'Creamy pasta', hi: 'क्रीमी पास्ता', hinglish: 'Creamy pasta' }, say: { en: ['the pasta was rich and saucy'], hi: ['पास्ता क्रीमी और सॉस से भरपूर था'], hinglish: ['pasta creamy aur saucy tha'] } },
   ],
-  meals: [
-    { id: 'h-homely', emoji: '🍛', label: { en: 'Homely taste', hi: 'घर जैसा स्वाद', hinglish: 'Ghar jaisa taste' }, say: { en: ['the thali tasted homely'], hi: ['थाली का स्वाद घर जैसा था'], hinglish: ['thali ka taste ghar jaisa tha'] } },
+  bowls: [
+    { id: 'h-homely', emoji: '🍛', label: { en: 'Homely taste', hi: 'घर जैसा स्वाद', hinglish: 'Ghar jaisa taste' }, say: { en: ['the bowl tasted homely'], hi: ['बाउल का स्वाद घर जैसा था'], hinglish: ['bowl ka taste ghar jaisa tha'] } },
     { id: 'h-fullmeal', emoji: '😌', label: { en: 'Proper full meal', hi: 'पूरा भरपेट खाना', hinglish: 'Pet bhar khaana' }, say: { en: ['it was a proper, filling meal'], hi: ['पूरा भरपेट खाना था'], hinglish: ['pet bhar ke khaana mila'] } },
   ],
   breakfast: [
@@ -91,9 +93,15 @@ export const HIGHLIGHTS: Record<string, Chip[]> = {
   soup: [
     { id: 'h-soup', emoji: '🥣', label: { en: 'Comforting soup', hi: 'सुकून भरा सूप', hinglish: 'Comfort soup' }, say: { en: ['the soup was hot and comforting'], hi: ['सूप गरम और सुकून भरा था'], hinglish: ['soup garam aur comforting tha'] } },
   ],
-  shakes: [
-    { id: 'h-thick', emoji: '🥤', label: { en: 'Thick & creamy', hi: 'गाढ़ा और क्रीमी', hinglish: 'Thick & creamy' }, say: { en: ['the shake was thick and creamy'], hi: ['शेक गाढ़ा और क्रीमी था'], hinglish: ['shake thick aur creamy tha'] } },
-    { id: 'h-coldcoffee', emoji: '🧊', label: { en: 'Great cold coffee', hi: 'बढ़िया कोल्ड कॉफ़ी', hinglish: 'Mast cold coffee' }, say: { en: ['the cold coffee was spot on'], hi: ['कोल्ड कॉफ़ी एकदम बढ़िया थी'], hinglish: ['cold coffee ekdum mast thi'] } },
+  wraps: [
+    { id: 'h-wrapfill', emoji: '🌯', label: { en: 'Generous filling', hi: 'भरपूर भरावन', hinglish: 'Bharpoor filling' }, say: { en: ['the wrap was generously filled'], hi: ['रैप में भरपूर भरावन था'], hinglish: ['wrap mein bharpoor filling thi'] } },
+  ],
+  sandwiches: [
+    { id: 'h-toasted', emoji: '🥪', label: { en: 'Nicely toasted', hi: 'अच्छे से सेका हुआ', hinglish: 'Badhiya toasted' }, say: { en: ['the sandwich was nicely toasted'], hi: ['सैंडविच अच्छे से सेका हुआ था'], hinglish: ['sandwich badhiya toasted tha'] } },
+  ],
+  specials: [
+    { id: 'h-chaap', emoji: '🍢', label: { en: 'Soft creamy chaap', hi: 'नरम क्रीमी चाप', hinglish: 'Soft creamy chaap' }, say: { en: ['the malai chaap was soft and creamy'], hi: ['मलाई चाप नरम और क्रीमी थी'], hinglish: ['malai chaap soft aur creamy thi'] } },
+    { id: 'h-roll', emoji: '✨', label: { en: 'Crispy rolls & kababs', hi: 'कुरकुरे रोल और कबाब', hinglish: 'Crispy rolls & kabab' }, say: { en: ['the spring rolls and kababs were crispy'], hi: ['स्प्रिंग रोल और कबाब कुरकुरे थे'], hinglish: ['spring rolls aur kabab crispy the'] } },
   ],
 };
 export const ALL_CHIPS: Chip[] = [...GOOD, ...CLOSERS, ...BAD, ...Object.values(HIGHLIGHTS).flat()];

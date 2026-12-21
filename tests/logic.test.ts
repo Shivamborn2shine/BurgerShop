@@ -58,18 +58,25 @@ describe('menu data', () => {
   });
   it('matches printed prices for a few spot checks', () => {
     const price = (slug: string) => dishes.find((d) => d.slug === slug)!.variants.map((v) => v.pricePaise / 100);
-    expect(price('steam-momos')).toEqual([40, 80]);
+    expect(price('steamed-momos')).toEqual([40, 80]);
     expect(price('kurkure-momos')).toEqual([60, 110]);
     expect(price('veg-noodles')).toEqual([40, 70]);
-    expect(price('paneer-thali')).toEqual([100]);
+    expect(price('classic-veg-burger')).toEqual([40]);
+    expect(price('loaded-veg-cheese-burger')).toEqual([60]);
+    expect(price('pindi-chana-sandwich')).toEqual([50]);
+    expect(price('veg-spring-roll')).toEqual([40, 70]);
+    expect(price('chilli-paneer')).toEqual([120]);
+    expect(price('manchurian-bowl')).toEqual([100, 100]);
+    expect(price('black-coffee')).toEqual([30]);
+    expect(price('vegetable-soup')).toEqual([40]);
     expect(price('chai')).toEqual([20]);
   });
-  it('coming-soon items are listed but never orderable or recommended', () => {
-    const soon = dishes.filter((d) => d.comingSoon);
-    expect(soon.length).toBeGreaterThan(0);
-    expect(soon.every((d) => d.variants.every((v) => !v.available))).toBe(true);
-    const ids = new Set(matchCravings(dishes, { tags: [], diet: null, budgetPaise: null }).map((m) => m.dish.id));
-    expect(soon.some((d) => ids.has(d.id))).toBe(false);
+  it('follows the printed card: 11 sections, 48 dishes, everything served', () => {
+    expect(categories.map((c) => c.id)).toEqual(['momos', 'chinese', 'pasta', 'burgers', 'wraps', 'sandwiches', 'specials', 'fries', 'bowls', 'breakfast', 'soup']);
+    expect(dishes.length).toBe(48);
+    expect(categories.every((c) => dishes.some((d) => d.category === c.id))).toBe(true);
+    expect(dishes.every((d) => !d.comingSoon && d.variants.every((v) => v.available))).toBe(true);
+    expect(dishes.some((d) => /shake|cold-coffee|thali/.test(d.slug))).toBe(false);
     expect(dishes.find((d) => d.slug === 'potato-sandwich')!.variants[0]).toMatchObject({ pricePaise: 7000, available: true });
   });
 });
@@ -93,24 +100,24 @@ describe('google review handoff', () => {
 
 import { categories, popularDishes } from '../src/data/menu';
 describe('popular ordering', () => {
-  it('lists momos → cold coffee → noodles → pasta, all servable', () => {
+  it('lists momos → noodles → pasta, all servable', () => {
     const p = popularDishes();
-    const kinds = p.map((d) => (d.category === 'momos' ? 'momo' : d.category === 'shakes' ? 'coffee' : /pasta/.test(d.slug) ? 'pasta' : 'noodles'));
-    expect([...new Set(kinds)]).toEqual(['momo', 'coffee', 'noodles', 'pasta']);
+    const kinds = p.map((d) => (d.category === 'momos' ? 'momo' : /pasta/.test(d.slug) ? 'pasta' : 'noodles'));
+    expect([...new Set(kinds)]).toEqual(['momo', 'noodles', 'pasta']);
     expect(p.every((d) => !d.comingSoon)).toBe(true);
   });
   it('puts popular dishes first inside their category and keeps the rest in printed order', () => {
     const chinese = dishes.filter((d) => d.category === 'chinese').map((d) => d.slug);
-    expect(chinese.slice(0, 5)).toEqual(['hakka-noodles', 'veg-noodles', 'chilli-garlic-noodles', 'white-sauce-pasta', 'red-sauce-pasta']);
-    expect(chinese[5]).toBe('veg-fried-rice');
-    expect(categories.slice(0, 3).map((c) => c.id)).toEqual(['momos', 'chinese', 'shakes']);
+    expect(chinese.slice(0, 3)).toEqual(['hakka-noodles', 'veg-noodles', 'chilli-garlic-noodles']);
+    expect(chinese[3]).toBe('veg-fried-rice');
+    expect(categories.slice(0, 3).map((c) => c.id)).toEqual(['momos', 'chinese', 'pasta']);
   });
 });
 
 import { fingerprint } from '../src/lib/reviewMemory';
 import { uniqueLocal } from '../src/lib/reviewApi';
 describe('review variety & never-repeat', () => {
-  const same: ReviewInput = { ...base, mood: 'loved', dishIds: ['m5', 'd1'], good: ['taste', 'service'], highlights: ['h-wrap'] };
+  const same: ReviewInput = { ...base, mood: 'loved', dishIds: ['m5', 'c3'], good: ['taste', 'service'], highlights: ['h-wrap'] };
   it('gives many different wordings for the very same picks, in every language', () => {
     for (const lang of ['en', 'hinglish', 'hi'] as const) {
       for (const length of ['short', 'detailed'] as const) {

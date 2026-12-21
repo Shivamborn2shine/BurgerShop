@@ -32,7 +32,7 @@ export default function Menu() {
   }, [q, cat, availOnly]);
 
   const soonLast = (a: Dish, b: Dish) => Number(!!a.comingSoon) - Number(!!b.comingSoon);
-  // Under "All": a Most-ordered section first (momos → cold coffee → noodles → pasta), then every category with the remaining dishes.
+  // Under "All": a Most-ordered section first (momos → noodles → pasta), then every category with the remaining dishes.
   const popularHere = cat === 'all' ? results.filter((d) => isPopular(d.id) && !d.comingSoon) : [];
   const shown = new Set(popularHere.map((d) => d.id));
   const grouped = [
@@ -96,7 +96,7 @@ export default function Menu() {
       {view === 'photo' ? (
         grouped.map(({ c, items }) => (
           <section key={c.id} className="mt-6">
-            <h2 className="h-display mb-3 text-xl sm:text-2xl">{c.emoji} {tx(c.name, lang)}</h2>
+            <h2 className="h-display mb-3 text-xl sm:text-2xl">{c.emoji} {tx(c.name, lang)}{c.badge && <span className="ml-2 inline-flex translate-y-[-2px] items-center rounded-full bg-red px-2 py-0.5 align-middle font-sans text-[10px] font-extrabold uppercase tracking-wider text-cream">★ {tx(c.badge, lang)}</span>}</h2>
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">{items.map((d) => <DishCard key={d.id} dish={d} />)}</div>
           </section>
         ))
@@ -108,7 +108,7 @@ export default function Menu() {
           </div>
           {grouped.map(({ c, items }) => (
             <section key={c.id} className="px-5 py-5 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-line">
-              <h2 className="eyebrow mb-3 !text-sm">{tx(c.name, lang)}</h2>
+              <h2 className="eyebrow mb-3 !text-sm">{tx(c.name, lang)}{c.badge && <span className="ml-2 inline-flex translate-y-[-2px] items-center rounded-full bg-red px-2 py-0.5 align-middle font-sans text-[10px] font-extrabold uppercase tracking-wider text-cream">★ {tx(c.badge, lang)}</span>}</h2>
               <ul className="space-y-4">{items.map((d) => <ListRow key={d.id} dish={d} />)}</ul>
             </section>
           ))}

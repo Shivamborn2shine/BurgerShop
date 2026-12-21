@@ -22,7 +22,7 @@ const FLOATERS = [
 ];
 import { GOOD } from '../data/reviewChips';
 
-const CAT_PICK: Record<string, string> = { momos: 'm1', burgers: 'b2', chinese: 'c3', snacks: 's4', meals: 't2', breakfast: 'p4', soup: 'u1', shakes: 'd1' };
+const CAT_PICK: Record<string, string> = { momos: 'm1', chinese: 'c3', pasta: 'c5', burgers: 'b2', wraps: 'w3', sandwiches: 'n1', specials: 'x3', fries: 's4', bowls: 't5', breakfast: 'p4', soup: 'u1' };
 const catArt = (id: string) => dishById(CAT_PICK[id] ?? '')?.art ?? dishes.find((d) => d.category === id)!.art;
 
 export default function Home() {
@@ -138,7 +138,7 @@ export default function Home() {
       <section className="mt-7 sm:mt-9">
         <SectionHead eyebrow="Gallery" title={t('gallery')} sub="Illustrations · real kitchen photos coming soon" />
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {(['b2', 'm5', 'c3', 't2'].map((id) => dishById(id)!)).map((d, i) => (
+          {(['b2', 'm5', 'c3', 'x3'].map((id) => dishById(id)!)).map((d, i) => (
             <Link key={d.id} to={`/menu/${d.slug}`} className={`grain relative overflow-hidden rounded-3xl bg-gradient-to-br ${ART_BG[d.category]} ${i === 0 ? 'row-span-2 aspect-[3/4] md:aspect-auto' : 'aspect-square'} tap`}>
               <FoodArt art={d.art} className="absolute inset-0 m-auto h-4/5 w-4/5" title={tx(d.name, lang)} />
               <span className="absolute bottom-2 left-2 rounded-full bg-paper/90 px-2.5 py-1 text-xs font-bold">{tx(d.name, lang)}</span>
