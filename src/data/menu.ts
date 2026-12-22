@@ -26,22 +26,24 @@ export interface Dish {
   tags: string[]; aliases?: string[]; art: Art; variants: Variant[]; featured?: boolean;
   /** On the printed menu but not served yet — shown with a "Coming soon" badge, never addable. */
   comingSoon?: boolean;
+  /** Illustration from the menu illustrations pack (public/menu-illustrations/<slug>.webp). */
+  image?: string;
   anatomy?: AnatomyLayer[]; // illustrative only until verified
 }
-export interface Category { id: string; name: L10n; emoji: string; /** ribbon from the printed card */ badge?: L10n }
+export interface Category { id: string; name: L10n; emoji: string; /** ribbon from the printed card */ badge?: L10n; /** printed-menu sticker for this section */ image?: string }
 
 export const categories: Category[] = [
-  { id: 'momos', name: { en: 'Momos', hi: 'मोमोज़', hinglish: 'Momos' }, emoji: '🥟', badge: { en: 'Must try', hi: 'ज़रूर चखें', hinglish: 'Must try' } },
-  { id: 'chinese', name: { en: 'Chinese', hi: 'चाइनीज़', hinglish: 'Chinese' }, emoji: '🥢' },
-  { id: 'pasta', name: { en: 'Pasta & Maggi', hi: 'पास्ता और मैगी', hinglish: 'Pasta & Maggi' }, emoji: '🍝' },
-  { id: 'burgers', name: { en: 'Burgers', hi: 'बर्गर', hinglish: 'Burgers' }, emoji: '🍔', badge: { en: 'Bestseller', hi: 'बेस्टसेलर', hinglish: 'Bestseller' } },
-  { id: 'wraps', name: { en: 'Wraps', hi: 'रैप', hinglish: 'Wraps' }, emoji: '🌯' },
-  { id: 'sandwiches', name: { en: 'Sandwiches', hi: 'सैंडविच', hinglish: 'Sandwiches' }, emoji: '🥪' },
-  { id: 'specials', name: { en: 'Specials', hi: 'स्पेशल', hinglish: 'Specials' }, emoji: '🍢' },
-  { id: 'fries', name: { en: 'Fries', hi: 'फ्राइज़', hinglish: 'Fries' }, emoji: '🍟' },
-  { id: 'bowls', name: { en: 'Rice & Noodle Bowls', hi: 'राइस और नूडल बाउल', hinglish: 'Rice & Noodle Bowls' }, emoji: '🍛' },
-  { id: 'breakfast', name: { en: 'Breakfast & Hot Beverages', hi: 'नाश्ता और गरम पेय', hinglish: 'Breakfast & Chai' }, emoji: '☕' },
-  { id: 'soup', name: { en: 'Soups', hi: 'सूप', hinglish: 'Soups' }, emoji: '🥣', badge: { en: 'Must try', hi: 'ज़रूर चखें', hinglish: 'Must try' } },
+  { id: 'momos', image: '/menu-illustrations/categories/momos.webp', name: { en: 'Momos', hi: 'मोमोज़', hinglish: 'Momos' }, emoji: '🥟', badge: { en: 'Must try', hi: 'ज़रूर चखें', hinglish: 'Must try' } },
+  { id: 'chinese', image: '/menu-illustrations/categories/chinese.webp', name: { en: 'Chinese', hi: 'चाइनीज़', hinglish: 'Chinese' }, emoji: '🥢' },
+  { id: 'pasta', image: '/menu-illustrations/categories/pasta-maggi.webp', name: { en: 'Pasta & Maggi', hi: 'पास्ता और मैगी', hinglish: 'Pasta & Maggi' }, emoji: '🍝' },
+  { id: 'burgers', image: '/menu-illustrations/categories/burgers.webp', name: { en: 'Burgers', hi: 'बर्गर', hinglish: 'Burgers' }, emoji: '🍔', badge: { en: 'Bestseller', hi: 'बेस्टसेलर', hinglish: 'Bestseller' } },
+  { id: 'wraps', image: '/menu-illustrations/categories/wraps.webp', name: { en: 'Wraps', hi: 'रैप', hinglish: 'Wraps' }, emoji: '🌯' },
+  { id: 'sandwiches', image: '/menu-illustrations/categories/sandwiches.webp', name: { en: 'Sandwiches', hi: 'सैंडविच', hinglish: 'Sandwiches' }, emoji: '🥪' },
+  { id: 'specials', image: '/menu-illustrations/categories/specials.webp', name: { en: 'Specials', hi: 'स्पेशल', hinglish: 'Specials' }, emoji: '🍢' },
+  { id: 'fries', image: '/menu-illustrations/categories/fries.webp', name: { en: 'Fries', hi: 'फ्राइज़', hinglish: 'Fries' }, emoji: '🍟' },
+  { id: 'bowls', image: '/menu-illustrations/categories/rice-noodle-bowls.webp', name: { en: 'Rice & Noodle Bowls', hi: 'राइस और नूडल बाउल', hinglish: 'Rice & Noodle Bowls' }, emoji: '🍛' },
+  { id: 'breakfast', image: '/menu-illustrations/categories/breakfast-hot-beverages.webp', name: { en: 'Breakfast & Hot Beverages', hi: 'नाश्ता और गरम पेय', hinglish: 'Breakfast & Chai' }, emoji: '☕' },
+  { id: 'soup', image: '/menu-illustrations/categories/soups.webp', name: { en: 'Soups', hi: 'सूप', hinglish: 'Soups' }, emoji: '🥣', badge: { en: 'Must try', hi: 'ज़रूर चखें', hinglish: 'Must try' } },
 ];
 
 const v = (id: string, en: string, hi: string, rupees: number, available = true): Variant =>
@@ -156,7 +158,7 @@ const MENU: Dish[] = [
     name: { en: 'Potato Wrap', hi: 'पोटैटो रैप', hinglish: 'Potato Wrap' },
     desc: { en: 'Potato wrap.', hi: 'आलू रैप।', hinglish: 'Aloo wrap.' },
     art: { kind: 'wrap' }, variants: single('w1-r', 60) },
-  { id: 'w2', slug: 'pindi-chana-wrap', category: 'wraps', diet: 'veg', tags: ['filling', 'snack'], aliases: ['chana wrap', 'chole wrap', 'wrap'],
+  { id: 'w2', slug: 'pindi-chana-chole-wrap', category: 'wraps', diet: 'veg', tags: ['filling', 'snack'], aliases: ['chana wrap', 'chole wrap', 'wrap'],
     name: { en: 'Pindi Chana (Chole) Wrap', hi: 'पिंडी चना (छोले) रैप', hinglish: 'Pindi Chana (Chole) Wrap' },
     desc: { en: 'Wrap with pindi chana.', hi: 'पिंडी चने वाला रैप।', hinglish: 'Pindi chana wala wrap.' },
     art: { kind: 'wrap' }, variants: single('w2-r', 70) },
@@ -178,7 +180,7 @@ const MENU: Dish[] = [
     name: { en: 'Vegetable Sandwich', hi: 'वेजिटेबल सैंडविच', hinglish: 'Vegetable Sandwich' },
     desc: { en: 'Veg sandwich.', hi: 'सब्ज़ियों वाला सैंडविच।', hinglish: 'Veggies wala sandwich.' },
     art: { kind: 'sandwich' }, variants: single('b3-r', 70) },
-  { id: 'n2', slug: 'pindi-chana-sandwich', category: 'sandwiches', diet: 'veg', tags: ['filling', 'snack'], aliases: ['chole sandwich', 'chana sandwich', 'sandwich'],
+  { id: 'n2', slug: 'pindi-chana-chole-sandwich', category: 'sandwiches', diet: 'veg', tags: ['filling', 'snack'], aliases: ['chole sandwich', 'chana sandwich', 'sandwich'],
     name: { en: 'Pindi Chana (Chole) Sandwich', hi: 'पिंडी चना (छोले) सैंडविच', hinglish: 'Pindi Chana (Chole) Sandwich' },
     desc: { en: 'Sandwich with pindi chana.', hi: 'पिंडी चने वाला सैंडविच।', hinglish: 'Pindi chana wala sandwich.' },
     art: { kind: 'sandwich' }, variants: single('n2-r', 50) },
@@ -220,7 +222,7 @@ const MENU: Dish[] = [
     art: { kind: 'fries', style: 'honey' }, variants: single('s6-r', 80) },
 
   // ── RICE & NOODLE BOWLS ──
-  { id: 't3', slug: 'pindi-chana-rice-bowl', category: 'bowls', diet: 'veg', tags: ['filling', 'meal'], aliases: ['chole chawal', 'chole rice', 'chana rice'],
+  { id: 't3', slug: 'pindi-chana-chole-rice-bowl', category: 'bowls', diet: 'veg', tags: ['filling', 'meal'], aliases: ['chole chawal', 'chole rice', 'chana rice'],
     name: { en: 'Pindi Chana (Chole) Rice Bowl', hi: 'पिंडी चना (छोले) राइस बाउल', hinglish: 'Pindi Chana (Chole) Rice Bowl' },
     desc: { en: 'Pindi chana with rice.', hi: 'चावल के साथ पिंडी चना।', hinglish: 'Rice ke saath pindi chana.' },
     art: { kind: 'bowl', fill: 'chole' }, variants: single('t3-r', 70) },
@@ -291,7 +293,8 @@ export const POPULAR = ['m1', 'm5', 'm3', 'm4', 'm2', 'm6', 'c3', 'c2', 'c4', 'c
 const rank = (id: string) => { const i = POPULAR.indexOf(id); return i < 0 ? Infinity : i; };
 export const isPopular = (id: string) => POPULAR.includes(id);
 /** Stable sort: popular dishes first (in POPULAR order), the rest exactly as printed. */
-export const dishes: Dish[] = [...MENU].sort((a, b) => rank(a.id) - rank(b.id));
+const withImage = (d: Dish): Dish => ({ ...d, image: `/menu-illustrations/${d.slug}.webp` });
+export const dishes: Dish[] = MENU.map(withImage).sort((a, b) => rank(a.id) - rank(b.id));
 export const popularDishes = () => POPULAR.map((id) => dishes.find((d) => d.id === id)!).filter((d) => d && !d.comingSoon);
 
 export const dishById = (id: string) => dishes.find((d) => d.id === id);

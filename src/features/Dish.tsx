@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, Layers, MessageSquareHeart } from 'lucide-react';
 import { categories, dishBySlug, dishes, tx } from '../data/menu';
 import { useI18n } from '../i18n/I18n';
-import { ART_BG, FoodArt } from '../components/FoodArt';
+import { ART_BG, DishArt } from '../components/FoodArt';
 import { AddButton, DishCard } from '../components/DishCard';
 import { Anatomy } from '../components/Anatomy';
 import { DemoBadge, DietMark } from '../components/bits';
@@ -29,7 +29,7 @@ export default function Dish() {
         <motion.div layout className={`grain relative overflow-hidden rounded-[28px] bg-gradient-to-br ${ART_BG[dish.category]} ${anat ? 'bg-none !bg-paper shadow-card' : ''}`}>
           {anat ? <div className="p-4"><Anatomy dish={dish} compact /></div> : (
             <motion.div initial={{ scale: 0.85, rotate: -4, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 140, damping: 14 }} className="aspect-[4/3] sm:aspect-square">
-              <FoodArt art={dish.art} className="h-full w-full p-6" title={tx(dish.name, lang)} />
+              <DishArt dish={dish} className="h-full w-full p-6" title={tx(dish.name, lang)} />
             </motion.div>
           )}
           {dish.anatomy && (

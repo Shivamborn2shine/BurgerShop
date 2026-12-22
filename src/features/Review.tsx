@@ -11,7 +11,7 @@ import { fingerprint, isUsed, markUsed } from '../lib/reviewMemory';
 import { business } from '../data/business';
 import { startGoogleReview } from '../lib/googleReview';
 import { useTray } from '../lib/tray';
-import { FoodArt } from '../components/FoodArt';
+import { DishArt } from '../components/FoodArt';
 import { Breathe, Q, Progress, slide } from '../components/Flow';
 import type { Key } from '../i18n/strings';
 
@@ -210,7 +210,7 @@ function DishTile({ d, on, onToggle, lang }: { d: (typeof dishes)[number]; on: b
   return (
     <motion.button whileTap={{ scale: 0.95 }} onClick={() => onToggle(d.id)} aria-pressed={on}
       className={`relative flex items-center gap-2 rounded-2xl border-2 p-2 pr-3 text-left transition-colors ${on ? 'border-red bg-red/5' : 'border-transparent bg-paper shadow-card'}`}>
-      <FoodArt art={d.art} className="h-11 w-11 shrink-0" />
+      <DishArt dish={d} className="h-11 w-11 shrink-0" />
       <span className="text-[13px] font-bold leading-tight">{tx(d.name, lang)}</span>
       <AnimatePresence>{on && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-red text-cream"><Check className="h-3 w-3" strokeWidth={3} /></motion.span>}</AnimatePresence>
     </motion.button>

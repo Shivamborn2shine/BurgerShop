@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Art, BowlFill } from '../data/menu';
 
 /* Stylised brand illustrations — NOT photos of actual dishes. */
@@ -388,3 +389,16 @@ export const ART_BG: Record<string, string> = {
   wraps: 'from-[#F7EBD6] to-[#EDD3A9]', sandwiches: 'from-[#FFF3D6] to-[#F6DDA0]', specials: 'from-[#F9E1E6] to-[#F1C3CD]', fries: 'from-[#FFF0C9] to-[#F9D98A]',
   bowls: 'from-[#EEF2DE] to-[#D9E4BC]', breakfast: 'from-[#FBEBD2] to-[#F2D3A6]', soup: 'from-[#FCE4CF] to-[#F4C59B]',
 };
+
+/**
+ * A dish's picture: the illustration-pack WebP when the dish has one, otherwise the drawn SVG.
+ * Falls back to the SVG if the image fails to load.
+ */
+export function DishArt({ dish, className = '', title, eager }: { dish: { art: Art; image?: string; name: { en: string } }; className?: string; title?: string; eager?: boolean }) {
+  const [broken, setBroken] = useState(false);
+  if (!dish.image || broken) return <FoodArt art={dish.art} className={className} title={title} />;
+  return (
+    <img src={dish.image} alt={title ?? dish.name.en} width={640} height={480} loading={eager ? 'eager' : 'lazy'} decoding="async" draggable={false}
+      onError={() => setBroken(true)} className={`object-contain ${className}`} />
+  );
+}

@@ -4,7 +4,7 @@ import { ArrowRight, Instagram, MapPin, MessageCircle, Phone, Share2, Sparkles, 
 import { useI18n } from '../i18n/I18n';
 import { business } from '../data/business';
 import { categories, dishById, dishes, popularDishes, tx } from '../data/menu';
-import { ART_BG, FoodArt } from '../components/FoodArt';
+import { ART_BG, FoodArt, DishArt } from '../components/FoodArt';
 import { DishCard } from '../components/DishCard';
 import { Anatomy } from '../components/Anatomy';
 import { DemoBadge, SectionHead } from '../components/bits';
@@ -98,7 +98,7 @@ export default function Home() {
           {categories.map((c) => (
             <div key={c.id} className="shrink-0">
               <Link to={`/menu?cat=${c.id}`} className={`grain relative flex h-28 w-24 flex-col justify-end overflow-hidden rounded-2xl sm:h-36 sm:w-32 sm:rounded-3xl bg-gradient-to-br ${ART_BG[c.id]} p-3`}>
-                <FoodArt art={catArt(c.id)} className="absolute -right-2 -top-1 h-[72px] w-20 sm:h-24 sm:w-28" />
+                {c.image ? <img src={c.image} alt="" loading="lazy" decoding="async" className="absolute -right-3 -top-2 h-[78px] w-[104px] object-contain sm:h-28 sm:w-36" /> : <FoodArt art={catArt(c.id)} className="absolute -right-2 -top-1 h-[72px] w-20 sm:h-24 sm:w-28" />}
                 <span className="relative text-[12px] font-extrabold leading-tight sm:text-sm">{tx(c.name, lang)}</span>
               </Link>
             </div>
@@ -140,7 +140,7 @@ export default function Home() {
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {(['b2', 'm5', 'c3', 'x3'].map((id) => dishById(id)!)).map((d, i) => (
             <Link key={d.id} to={`/menu/${d.slug}`} className={`grain relative overflow-hidden rounded-3xl bg-gradient-to-br ${ART_BG[d.category]} ${i === 0 ? 'row-span-2 aspect-[3/4] md:aspect-auto' : 'aspect-square'} tap`}>
-              <FoodArt art={d.art} className="absolute inset-0 m-auto h-4/5 w-4/5" title={tx(d.name, lang)} />
+              <DishArt dish={d} className="absolute inset-0 m-auto h-4/5 w-4/5" title={tx(d.name, lang)} />
               <span className="absolute bottom-2 left-2 rounded-full bg-paper/90 px-2.5 py-1 text-xs font-bold">{tx(d.name, lang)}</span>
             </Link>
           ))}

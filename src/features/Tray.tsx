@@ -6,7 +6,7 @@ import { useTray, MAX_QTY } from '../lib/tray';
 import { findVariant, tx } from '../data/menu';
 import { useI18n } from '../i18n/I18n';
 import { formatINR } from '../lib/money';
-import { ART_BG, FoodArt } from '../components/FoodArt';
+import { ART_BG, DishArt } from '../components/FoodArt';
 import { DemoBadge, DietMark } from '../components/bits';
 
 export default function Tray() {
@@ -37,7 +37,7 @@ export default function Tray() {
                 const ok = variant.available;
                 return (
                   <motion.li key={id} layout initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 60, height: 0, marginTop: 0 }} className="card flex items-center gap-3 p-3">
-                    <Link to={`/menu/${dish.slug}`} className={`grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${ART_BG[dish.category]}`}><FoodArt art={dish.art} className="h-16 w-16" /></Link>
+                    <Link to={`/menu/${dish.slug}`} className={`grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${ART_BG[dish.category]}`}><DishArt dish={dish} className="h-16 w-16" /></Link>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5"><DietMark diet={dish.diet} /><span className="truncate font-bold">{tx(dish.name, lang)}</span></div>
                       {dish.variants.length > 1 && <div className="text-xs text-brown">{tx(variant.label, lang)}</div>}

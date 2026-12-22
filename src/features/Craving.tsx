@@ -5,7 +5,7 @@ import { ArrowRight, Check, RotateCcw } from 'lucide-react';
 import { dishes, tx } from '../data/menu';
 import { matchCravings } from '../lib/craving';
 import { useI18n } from '../i18n/I18n';
-import { ART_BG, FoodArt } from '../components/FoodArt';
+import { ART_BG, DishArt } from '../components/FoodArt';
 import { AddButton } from '../components/DishCard';
 import { DietMark } from '../components/bits';
 import { Breathe, Progress, Q, slide } from '../components/Flow';
@@ -120,7 +120,7 @@ export default function Craving() {
                           {results.slice(1).map((m, k) => (
                             <motion.li key={m.dish.id} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 + k * 0.08 }} className="card relative flex items-center gap-3 p-2.5">
                               <Link to={`/menu/${m.dish.slug}`} className="absolute inset-0" aria-label={tx(m.dish.name, lang)} />
-                              <div className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${ART_BG[m.dish.category]}`}><FoodArt art={m.dish.art} className="h-14 w-14" /></div>
+                              <div className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${ART_BG[m.dish.category]}`}><DishArt dish={m.dish} className="h-14 w-14" /></div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5"><DietMark diet={m.dish.diet} /><span className="truncate text-[14px] font-bold">{tx(m.dish.name, lang)}</span></div>
                                 <div className="mt-0.5 text-[13px] font-extrabold">{formatINR(m.variant.pricePaise)} <span className="font-semibold text-brown">· {m.matched.map((x) => t(`t_${x}` as Key)).join(' · ')}</span></div>
@@ -181,7 +181,7 @@ function TopPick({ m, budget }: { m: ReturnType<typeof matchCravings>[number]; b
         <DietMark diet={m.dish.diet} />
       </div>
       <motion.div className="relative mx-auto h-44 w-52" initial={{ rotate: -10, scale: 0.7 }} animate={{ rotate: 0, scale: 1 }} transition={{ delay: 0.15, type: 'spring', stiffness: 150, damping: 12 }}>
-        <FoodArt art={m.dish.art} className="h-full w-full drop-shadow-[0_18px_22px_rgba(0,0,0,.35)]" />
+        <DishArt dish={m.dish} className="h-full w-full drop-shadow-[0_18px_22px_rgba(0,0,0,.35)]" />
       </motion.div>
       <h3 className="h-display relative text-[26px] leading-tight">{tx(m.dish.name, lang)}</h3>
       <p className="relative mt-1 text-[13px] text-cream/80">{tx(m.dish.desc, lang)}</p>

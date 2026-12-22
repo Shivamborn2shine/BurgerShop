@@ -63,7 +63,7 @@ describe('menu data', () => {
     expect(price('veg-noodles')).toEqual([40, 70]);
     expect(price('classic-veg-burger')).toEqual([40]);
     expect(price('loaded-veg-cheese-burger')).toEqual([60]);
-    expect(price('pindi-chana-sandwich')).toEqual([50]);
+    expect(price('pindi-chana-chole-sandwich')).toEqual([50]);
     expect(price('veg-spring-roll')).toEqual([40, 70]);
     expect(price('chilli-paneer')).toEqual([120]);
     expect(price('manchurian-bowl')).toEqual([100, 100]);
