@@ -10,11 +10,11 @@ import { ART_BG, DishArt } from './FoodArt';
 import { DietMark } from './bits';
 
 export function AddButton({ variantId, available, size = 'md' }: { variantId: string; available: boolean; size?: 'md' | 'lg' }) {
-  const { add } = useTray();
+  const { add, isAvailable } = useTray();
   const { t } = useI18n();
   const [ok, setOk] = useState(false);
   if (findVariant(variantId)?.dish.comingSoon) return <span className="whitespace-nowrap rounded-full bg-amber/25 px-2.5 py-1.5 text-[11px] font-bold text-[#6B3F06]">{t('coming_soon')}</span>;
-  if (!available) return <span className="rounded-full bg-line/60 px-2.5 py-1.5 text-[11px] font-bold text-brown">{t('sold_out')}</span>;
+  if (!isAvailable(variantId, available)) return <span className="rounded-full bg-line/60 px-2.5 py-1.5 text-[11px] font-bold text-brown">{t('sold_out')}</span>;
   return (
     <button
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (add(variantId)) { setOk(true); setTimeout(() => setOk(false), 1100); } }}
@@ -33,7 +33,8 @@ export function AddButton({ variantId, available, size = 'md' }: { variantId: st
 
 export function DishCard({ dish, wide }: { dish: Dish; wide?: boolean }) {
   const { lang, t } = useI18n();
-  const avail = dish.variants.filter((v) => v.available);
+  const { isAvailable } = useTray();
+  const avail = dish.variants.filter((v) => isAvailable(v.id, v.available));
   const minP = Math.min(...(avail.length ? avail : dish.variants).map((v) => v.pricePaise));
   const name = tx(dish.name, lang);
   return (

@@ -9,13 +9,15 @@ import { AddButton, DishCard } from '../components/DishCard';
 import { Anatomy } from '../components/Anatomy';
 import { DemoBadge, DietMark } from '../components/bits';
 import { formatINR } from '../lib/money';
+import { useTray } from '../lib/tray';
 
 export default function Dish() {
   const { slug = '' } = useParams();
   const dish = dishBySlug(slug);
   const { t, lang } = useI18n();
+  const { isAvailable } = useTray();
   const nav = useNavigate();
-  const [vid, setVid] = useState(() => dish?.variants.find((v) => v.available)?.id ?? dish?.variants[0]?.id);
+  const [vid, setVid] = useState(() => dish?.variants.find((v) => isAvailable(v.id, v.available))?.id ?? dish?.variants[0]?.id);
   const [anat, setAnat] = useState(false);
   if (!dish) return <div className="px-4 py-24 text-center"><p className="font-bold">{t('no_results')}</p><Link to="/menu" className="btn-red mt-4">{t('nav_menu')}</Link></div>;
   const v = dish.variants.find((x) => x.id === vid) ?? dish.variants[0];
@@ -52,13 +54,16 @@ export default function Dish() {
             <fieldset className="mt-6">
               <legend className="mb-2 text-sm font-bold">{t('variants')}</legend>
               <div className="grid grid-cols-2 gap-2">
-                {dish.variants.map((x) => (
-                  <label key={x.id} className={`cursor-pointer rounded-2xl border-2 px-4 py-3 transition-all ${x.id === v.id ? 'border-red bg-red/5' : 'border-line bg-paper'} ${!x.available ? 'opacity-50' : ''}`}>
-                    <input type="radio" name="variant" className="sr-only" checked={x.id === v.id} onChange={() => setVid(x.id)} />
-                    <div className="text-sm font-bold">{tx(x.label, lang)}</div>
-                    <div className="font-extrabold">{formatINR(x.pricePaise)}{!x.available && <span className="ml-2 text-xs text-brown">{t(dish.comingSoon ? 'coming_soon' : 'sold_out')}</span>}</div>
-                  </label>
-                ))}
+                {dish.variants.map((x) => {
+                  const ok = isAvailable(x.id, x.available);
+                  return (
+                    <label key={x.id} className={`cursor-pointer rounded-2xl border-2 px-4 py-3 transition-all ${x.id === v.id ? 'border-red bg-red/5' : 'border-line bg-paper'} ${!ok ? 'opacity-50' : ''}`}>
+                      <input type="radio" name="variant" className="sr-only" checked={x.id === v.id} onChange={() => setVid(x.id)} />
+                      <div className="text-sm font-bold">{tx(x.label, lang)}</div>
+                      <div className="font-extrabold">{formatINR(x.pricePaise)}{!ok && <span className="ml-2 text-xs text-brown">{t(dish.comingSoon ? 'coming_soon' : 'sold_out')}</span>}</div>
+                    </label>
+                  );
+                })}
               </div>
             </fieldset>
           )}

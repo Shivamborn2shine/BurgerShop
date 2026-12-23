@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check, Copy, Lock, Pencil, RefreshCw, X } from 'lucide-react';
+import { ArrowRight, Check, Copy, Lock, Pencil, Plus, RefreshCw, X } from 'lucide-react';
 import { useI18n, LANGS } from '../i18n/I18n';
 import { categories, dishes, findVariant, isPopular, popularDishes, tx, type Lang } from '../data/menu';
 import { BAD, CLOSERS, GOOD, HIGHLIGHTS, MOODS, MOOD_EMOJI, type Mood } from '../data/reviewChips';
@@ -13,6 +13,8 @@ import { startGoogleReview } from '../lib/googleReview';
 import { useTray } from '../lib/tray';
 import { DishArt } from '../components/FoodArt';
 import { Breathe, Q, Progress, slide } from '../components/Flow';
+import { fetchOrderStatus, markOrderReviewSubmitted, submitFeedback } from '../lib/orderApi';
+import { formatINR } from '../lib/money';
 import type { Key } from '../i18n/strings';
 
 /**
@@ -20,25 +22,43 @@ import type { Key } from '../i18n/strings';
  * one question per screen · feeling first · big targets · optional steps say "Skip" ·
  * Continue breathes once there's an answer · the draft writes itself on the last screen.
  */
-const STEPS = ['mood', 'ate', 'love', 'better', 'words', 'ready'] as const;
-type Step = (typeof STEPS)[number];
+type Step = 'mood' | 'ate' | 'love' | 'better' | 'ready';
 const MOOD_TINT: Record<Mood, string> = { loved: 'from-[#FFE1D6] to-[#FFC9B5]', good: 'from-[#FFF0CF] to-[#FFE0A3]', mixed: 'from-[#EFEAE2] to-[#E0D8CC]', meh: 'from-[#E8E6EE] to-[#D6D3E0]' };
 
-
+function parseInitialDishes(params: URLSearchParams): string[] {
+  const validIds = new Set(dishes.map((x) => x.id));
+  const rawList = params.get('dishes');
+  if (rawList) {
+    const parsed = [...new Set(rawList.split(',').map((s) => s.trim()).filter((id) => validIds.has(id)))];
+    if (parsed.length) return parsed;
+  }
+  const single = params.get('dish');
+  return single && validIds.has(single) ? [single] : [];
+}
 
 export default function Review() {
   const { t, lang } = useI18n();
   const [params] = useSearchParams();
-  const { lines } = useTray();
+  const { lines, storeSettings } = useTray();
+  const initialOrderedDishes = useMemo(() => parseInitialDishes(params), [params]);
+  const skipAte = params.get('from') === 'order' && initialOrderedDishes.length > 0;
+  const orderToken = params.get('token') ?? '';
+  const orderId = params.get('orderId') ?? '';
+  const steps: Step[] = useMemo(
+    () => (skipAte ? ['mood', 'love', 'better', 'ready'] : ['mood', 'ate', 'love', 'better', 'ready']),
+    [skipAte]
+  );
+
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
-  const [dishIds, setDishIds] = useState<string[]>(() => { const d = params.get('dish'); return d && dishes.some((x) => x.id === d) ? [d] : []; });
+  const [dishIds, setDishIds] = useState<string[]>(() => initialOrderedDishes);
   const [mood, setMood] = useState<Mood | null>(null);
   const [good, setGood] = useState<string[]>([]);
   const [bad, setBad] = useState<string[]>([]);
   const [allGood, setAllGood] = useState(false);
   const [hl, setHl] = useState<string[]>([]);
   const [note, setNote] = useState('');
+  const [lineOpen, setLineOpen] = useState(false);
   const [rLang, setRLang] = useState<Lang>(lang);
   const [length, setLength] = useState<'short' | 'detailed'>('short');
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -47,14 +67,22 @@ export default function Review() {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e6));
   const [fbOpen, setFbOpen] = useState(false);
   const [copied, setCopied] = useState<'idle' | 'ok' | 'fail'>('idle');
+  const [reviewCode, setReviewCode] = useState('');
   useEffect(() => { setRLang(lang); }, [lang]);
 
-  const step: Step = STEPS[i];
+  useEffect(() => {
+    if (!orderId) return;
+    fetchOrderStatus(orderId).then((o) => {
+      if (o?.review_code) setReviewCode(o.review_code);
+    }).catch(() => {});
+  }, [orderId]);
+
+  const step: Step = steps[Math.min(i, steps.length - 1)];
   const trayDishIds = useMemo(() => [...new Set(Object.keys(lines).map((v) => findVariant(v)?.dish.id).filter(Boolean) as string[])], [lines]);
   const hlChips = useMemo(() => [...new Set(dishIds.map((id) => dishes.find((d) => d.id === id)!.category))].flatMap((c) => HIGHLIGHTS[c] ?? []), [dishIds]);
   useEffect(() => { setHl((h) => h.filter((id) => hlChips.some((c) => c.id === id))); }, [hlChips]);
 
-  const go = (n: number) => { if (n < 0 || n >= STEPS.length) return; setDir(n > i ? 1 : -1); setI(n); window.scrollTo({ top: 0 }); };
+  const go = (n: number) => { if (n < 0 || n >= steps.length) return; setDir(n > i ? 1 : -1); setI(n); window.scrollTo({ top: 0 }); };
   const next = () => go(i + 1);
   const tog = (set: React.Dispatch<React.SetStateAction<string[]>>) => (id: string) => set((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
@@ -64,18 +92,32 @@ export default function Review() {
   // Never repeat: skip anything this phone already copied/submitted, or already showed in this session.
   const shown = useRef(new Set<string>());
   const isTaken = (t: string) => shown.current.has(fingerprint(t)) || isUsed(t);
-  const write = async (s: number) => {
+  const write = async (s: number, noteOverride?: string) => {
     const id = ++reqRef.current; setBusy(true); setCopied('idle');
-    const d = await generateReview(input, s, isTaken);
+    const d = await generateReview({ ...input, note: noteOverride ?? note }, s, isTaken);
     if (id !== reqRef.current) return;
     shown.current.add(fingerprint(d.text));
     setDraft(d); setText(d.text); setSeed(d.seed); setBusy(false);
   };
   useEffect(() => { if (step === 'ready') void write(seed); }, [step, rLang, length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const answered = { mood: !!mood, ate: dishIds.length > 0, love: good.length + hl.length > 0, better: bad.length > 0 || allGood, words: note.trim().length > 0, ready: true }[step];
+  const answered = { mood: !!mood, ate: dishIds.length > 0, love: good.length + hl.length > 0, better: bad.length > 0 || allGood, ready: true }[step];
 
-  const copyOpen = () => { markUsed(text); startGoogleReview(text); setCopied('ok'); };
+  const issueReviewCode = () => {
+    if (!orderId) return;
+    markOrderReviewSubmitted(orderId)
+      .then((o) => {
+        if (o?.review_code) setReviewCode(o.review_code);
+      })
+      .catch(() => {});
+  };
+
+  const copyOpen = () => {
+    markUsed(text);
+    issueReviewCode();
+    startGoogleReview(text);
+    setCopied('ok');
+  };
 
   // most common feelings first, then up to 2 highlights per dish type, then the rest behind "More"
   const loveChips = useMemo(() => {
@@ -89,7 +131,7 @@ export default function Review() {
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-md flex-col px-4 pb-32">
-      <Progress i={i} n={STEPS.length} onBack={() => go(i - 1)} />
+      <Progress i={Math.min(i, steps.length - 1)} n={steps.length} onBack={() => go(i - 1)} />
 
       {/* screen */}
       <div className="relative mt-6 flex-1 overflow-x-clip">
@@ -101,12 +143,28 @@ export default function Review() {
 
             {step === 'mood' && (
               <>
+                {skipAte && (
+                  <div className="mt-4 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-2xl bg-amber/20 px-3.5 py-2 text-xs font-bold text-[#6B3F06]">
+                    <span>🧺 {t('from_order_badge')}{orderToken ? ` ${orderToken}` : ''} ·</span>
+                    <span className="text-char">
+                      {dishIds.map((id) => tx(dishes.find((d) => d.id === id)!.name, lang)).join(', ')}
+                    </span>
+                    {orderId && (
+                      <Link
+                        to={`/order/${orderId}`}
+                        className="ml-1 rounded-full bg-paper px-2 py-0.5 text-[10px] font-extrabold text-red underline-offset-2 hover:underline"
+                      >
+                        {t('ord_track_token')} →
+                      </Link>
+                    )}
+                  </div>
+                )}
                 <div className="mt-6 grid grid-cols-2 gap-3" role="radiogroup">
                   {MOODS.map((m, k) => (
                     <motion.button key={m} role="radio" aria-checked={mood === m}
                       initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * k }}
                       whileTap={{ scale: 0.95 }}
-                      onClick={() => { setMood(m); setTimeout(() => { setDir(1); setI(1); }, 420); }}
+                      onClick={() => { setMood(m); setTimeout(() => { setDir(1); setI((cur) => Math.min(cur + 1, steps.length - 1)); }, 420); }}
                       className={`relative flex aspect-[5/4] flex-col items-center justify-center gap-2 rounded-3xl bg-gradient-to-br ${MOOD_TINT[m]} transition-shadow ${mood === m ? 'shadow-lift ring-[3px] ring-red' : ''}`}>
                       <motion.span className="text-[44px] leading-none" animate={mood === m ? { scale: [1, 1.3, 1.1], rotate: [0, -8, 0] } : { scale: 1 }}>{MOOD_EMOJI[m]}</motion.span>
                       <span className="text-[15px] font-bold">{t(`mood_${m}` as Key)}</span>
@@ -133,7 +191,7 @@ export default function Review() {
             {step === 'better' && (
               <>
                 <motion.button whileTap={{ scale: 0.97 }} aria-pressed={allGood}
-                  onClick={() => { setAllGood(true); setBad([]); setTimeout(() => { setDir(1); setI(4); }, 380); }}
+                  onClick={() => { setAllGood(true); setBad([]); setTimeout(() => { setDir(1); setI((cur) => Math.min(cur + 1, steps.length - 1)); }, 380); }}
                   className={`mt-5 flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3.5 text-left font-bold transition-colors ${allGood ? 'border-leaf bg-leaf/10' : 'border-line bg-paper'}`}>
                   <span className="text-2xl">👌</span>{t('all_good')}
                   {allGood && <Check className="ml-auto h-5 w-5 text-leaf" />}
@@ -142,20 +200,108 @@ export default function Review() {
               </>
             )}
 
-            {step === 'words' && (
-              <textarea autoFocus={false} value={note} onChange={(e) => setNote(e.target.value.slice(0, 300))} rows={4} placeholder={t('words_ph')}
-                className="mt-5 w-full resize-none rounded-3xl border border-line bg-paper p-4 text-[16px] leading-relaxed shadow-card outline-none placeholder:text-brown/60 focus:border-red" />
-            )}
-
             {step === 'ready' && (
               <div className="mt-5">
                 <div className="flex gap-2">
                   <Seg items={LANGS.map((l) => ({ id: l.id, label: l.label }))} value={rLang} onChange={(v) => setRLang(v as Lang)} id="rl" />
                   <Seg items={[{ id: 'short', label: t('len_short') }, { id: 'detailed', label: t('len_detailed') }]} value={length} onChange={(v) => setLength(v as 'short' | 'detailed')} id="len" />
                 </div>
-                <Draft draft={draft} text={text} setText={setText} busy={busy} onRegen={() => write(seed + 1)} />
+                <Draft draft={draft} text={text} setText={setText} busy={busy} onRegen={() => write(seed + 1)} onCopied={issueReviewCode} />
                 {copied === 'fail' && <p role="alert" className="mt-2 text-center text-sm font-semibold text-red">{t('copy_fail')}</p>}
+
+                {/* Counter Verification Pass shown once guest submits/copies review for their order */}
+                {orderId && reviewCode && (
+                  <motion.div
+                    initial={{ scale: 0.94, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    className="mt-4 rounded-2xl border-2 border-leaf bg-leaf/10 p-4 text-center"
+                  >
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-leaf">
+                      ✓ Counter Verification Pass{orderToken ? ` · ${orderToken}` : ''}
+                    </div>
+                    <div className="h-display mt-1 text-3xl tracking-wider text-char">
+                      {reviewCode}
+                    </div>
+                    <p className="mt-1 text-xs font-bold text-char">
+                      Show your posted Google review + code <strong>{reviewCode}</strong> at the counter
+                      {storeSettings.perk_enabled && storeSettings.perk_discount_paise > 0
+                        ? ` to get ${formatINR(storeSettings.perk_discount_paise)} off your bill!`
+                        : '!'}
+                    </p>
+                  </motion.div>
+                )}
+
+                {/* Optional personal line moved out of the step flow */}
+                <div className="mt-4">
+                  {!lineOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => setLineOpen(true)}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line bg-paper/70 px-4 py-2.5 text-xs font-bold text-brown tap hover:border-red/40 hover:text-char"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      {note.trim() ? note.trim().slice(0, 42) + (note.trim().length > 42 ? '…' : '') : t('add_own_line')}
+                    </button>
+                  ) : (
+                    <div className="rounded-2xl border border-line bg-paper p-3 shadow-card">
+                      <div className="mb-2 flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-brown">{t('add_own_line')}</span>
+                        <button
+                          type="button"
+                          onClick={() => setLineOpen(false)}
+                          aria-label="Close"
+                          className="rounded-full p-1 text-brown hover:text-char"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <textarea
+                        value={note}
+                        onChange={(e) => setNote(e.target.value.slice(0, 300))}
+                        rows={3}
+                        placeholder={t('words_ph')}
+                        className="w-full resize-none rounded-xl border border-line bg-cream/50 p-3 text-[15px] leading-relaxed outline-none placeholder:text-brown/60 focus:border-red"
+                      />
+                      <div className="mt-2 flex items-center justify-end gap-2">
+                        {note.trim() && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              setNote('');
+                              void write(seed + 1, '');
+                              setLineOpen(false);
+                            }}
+                            className="rounded-xl px-3 py-2 text-xs font-bold text-brown hover:text-red"
+                          >
+                            {t('clear')}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            void write(seed + 1, note);
+                            setLineOpen(false);
+                          }}
+                          className="btn-red !min-h-[38px] !rounded-xl !px-4 !py-2 !text-xs"
+                        >
+                          {t('apply_line')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <p className="mt-3 text-center text-xs text-brown">⭐ {t('stars_note')}</p>
+                {orderId && (
+                  <Link
+                    to={`/order/${orderId}`}
+                    className="btn-ghost mt-3 w-full !min-h-[42px] !py-2 !text-sm"
+                  >
+                    {t('ord_track_token')}{orderToken ? ` ${orderToken}` : ''} <ArrowRight className="h-4 w-4" />
+                  </Link>
+                )}
                 <button onClick={() => setFbOpen(true)} className="mx-auto mt-5 flex items-center gap-1.5 text-xs font-semibold text-brown underline-offset-2 hover:underline"><Lock className="h-3.5 w-3.5" />{t('private_fb')}</button>
               </div>
             )}
@@ -283,7 +429,7 @@ function GoogleLink() {
   );
 }
 
-function Draft({ draft, text, setText, busy, onRegen }: { draft: Draft | null; text: string; setText: (s: string) => void; busy: boolean; onRegen: () => void }) {
+function Draft({ draft, text, setText, busy, onRegen, onCopied }: { draft: Draft | null; text: string; setText: (s: string) => void; busy: boolean; onRegen: () => void; onCopied?: () => void }) {
   const { t } = useI18n();
   const [edit, setEdit] = useState(false);
   useEffect(() => setEdit(false), [draft]);
@@ -322,17 +468,17 @@ function Draft({ draft, text, setText, busy, onRegen }: { draft: Draft | null; t
           {edit ? <><Check className="h-4 w-4" />Done</> : <><Pencil className="h-4 w-4" />Edit</>}
         </button>
         <span className="w-px bg-line" />
-        <CopyBtn text={text} />
+        <CopyBtn text={text} onCopied={onCopied} />
       </div>
     </div>
   );
 }
 
-function CopyBtn({ text }: { text: string }) {
+function CopyBtn({ text, onCopied }: { text: string; onCopied?: () => void }) {
   const { t } = useI18n();
   const [s, setS] = useState<'idle' | 'ok' | 'fail'>('idle');
   return (
-    <button onClick={() => { markUsed(text); navigator.clipboard?.writeText(text).then(() => setS('ok'), () => setS('fail')); }} className="flex flex-1 items-center justify-center gap-1.5 py-3 text-[13px] font-bold text-char">
+    <button onClick={() => { markUsed(text); onCopied?.(); navigator.clipboard?.writeText(text).then(() => setS('ok'), () => setS('fail')); }} className="flex flex-1 items-center justify-center gap-1.5 py-3 text-[13px] font-bold text-char">
       {s === 'ok' ? <><Check className="h-4 w-4 text-leaf" />{t('copied')}</> : <><Copy className="h-4 w-4" />{t('copy')}</>}
     </button>
   );
@@ -363,10 +509,8 @@ function FeedbackSheet({ onClose }: { onClose: () => void }) {
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   const send = async () => {
     setState('sending');
-    try {
-      const r = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cats, score, msg, lang, id: crypto.randomUUID() }) });
-      setState(r.ok ? 'ok' : 'na');
-    } catch { setState('na'); }
+    const ok = await submitFeedback({ cats, score, msg, lang });
+    setState(ok ? 'ok' : 'na');
   };
   return (
     <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-char/40 md:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>

@@ -8,11 +8,13 @@ import { DishCard, AddButton } from '../components/DishCard';
 import { DemoBadge, DietMark } from '../components/bits';
 import { formatINR } from '../lib/money';
 import { store } from '../lib/storage';
+import { useTray } from '../lib/tray';
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s]/gu, '');
 
 export default function Menu() {
   const { t, lang } = useI18n();
+  const { isAvailable } = useTray();
   const [params, setParams] = useSearchParams();
   const cat = params.get('cat') ?? 'all';
   const [q, setQ] = useState(params.get('q') ?? '');
@@ -24,12 +26,12 @@ export default function Menu() {
     const nq = norm(q.trim());
     return dishes.filter((d) => {
       if (cat !== 'all' && d.category !== cat) return false;
-      if (availOnly && !d.variants.some((v) => v.available)) return false;
+      if (availOnly && !d.variants.some((v) => isAvailable(v.id, v.available))) return false;
       if (!nq) return true;
       const hay = norm([d.name.en, d.name.hi, d.name.hinglish, d.desc.en, ...(d.aliases ?? [])].join(' '));
       return nq.split(/\s+/).every((w) => hay.includes(w));
     });
-  }, [q, cat, availOnly]);
+  }, [q, cat, availOnly, isAvailable]);
 
   const soonLast = (a: Dish, b: Dish) => Number(!!a.comingSoon) - Number(!!b.comingSoon);
   // Under "All": a Most-ordered section first (momos → noodles → pasta), then every category with the remaining dishes.
@@ -120,6 +122,7 @@ export default function Menu() {
 
 function ListRow({ dish }: { dish: Dish }) {
   const { lang, t } = useI18n();
+  const { isAvailable } = useTray();
   return (
     <li>
       <div className="flex items-start gap-2">
@@ -128,14 +131,17 @@ function ListRow({ dish }: { dish: Dish }) {
           <Link to={`/menu/${dish.slug}`} className={`font-bold hover:text-red ${dish.comingSoon ? 'text-brown' : ''}`}>{tx(dish.name, lang)}</Link>{dish.comingSoon && <span className="ml-2 rounded-full bg-amber/25 px-2 py-0.5 align-middle text-[10px] font-extrabold uppercase text-[#6B3F06]">{t('coming_soon')}</span>}
           <p className="text-xs text-brown">{tx(dish.desc, lang)}</p>
           <ul className="mt-1.5 space-y-1">
-            {dish.variants.map((v) => (
-              <li key={v.id} className="flex items-center gap-2 text-sm">
-                {dish.variants.length > 1 && <span className="text-brown">{tx(v.label, lang)}</span>}
-                <span className="flex-1 border-b border-dotted border-line" />
-                <span className={`font-extrabold tabular-nums ${v.available ? '' : dish.comingSoon ? 'text-brown' : 'text-brown line-through'}`}>{formatINR(v.pricePaise)}</span>
-                {v.available ? <AddButton variantId={v.id} available /> : dish.comingSoon ? null : <span className="text-xs font-bold text-brown">{t('sold_out')}</span>}
-              </li>
-            ))}
+            {dish.variants.map((v) => {
+              const ok = isAvailable(v.id, v.available);
+              return (
+                <li key={v.id} className="flex items-center gap-2 text-sm">
+                  {dish.variants.length > 1 && <span className="text-brown">{tx(v.label, lang)}</span>}
+                  <span className="flex-1 border-b border-dotted border-line" />
+                  <span className={`font-extrabold tabular-nums ${ok ? '' : dish.comingSoon ? 'text-brown' : 'text-brown line-through'}`}>{formatINR(v.pricePaise)}</span>
+                  {ok ? <AddButton variantId={v.id} available /> : dish.comingSoon ? null : <span className="text-xs font-bold text-brown">{t('sold_out')}</span>}
+                </li>
+              );
+            })}
           </ul>
         </div>
       </div>

@@ -25,3 +25,48 @@ body { @apply bg-cream text-char font-sans antialiased; text-rendering: optimize
 .h-display { @apply font-display font-extrabold tracking-tight; font-variation-settings: 'opsz' 144; }
 .eyebrow { @apply text-[11px] font-extrabold uppercase tracking-[.18em] text-red; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* 80mm Thermal Printer KOT Print Styles */
+@page { size: 80mm auto; margin: 0; }
+@media print {
+  html, body {
+    background: #fff !important;
+    color: #000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 80mm !important;
+  }
+  body * { visibility: hidden !important; }
+  #kot-print-root,
+  #kot-print-root * {
+    visibility: visible !important;
+  }
+  #kot-print-root {
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 72mm !important;
+    padding: 3mm 4mm 6mm !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+    color: #000 !important;
+    background: #fff !important;
+  }
+  .kot-center { text-align: center; }
+  .kot-brand { font-size: 14px; font-weight: 900; letter-spacing: 0.08em; }
+  .kot-sub { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; margin-top: 2px; }
+  .kot-hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+  .kot-token { font-size: 32px; font-weight: 900; letter-spacing: 0.04em; line-height: 1.05; }
+  .kot-badge { display: inline-block; margin-top: 4px; padding: 2px 8px; border: 1.5px solid #000; font-size: 12px; font-weight: 900; }
+  .kot-meta { margin-top: 6px; font-size: 11px; line-height: 1.45; }
+  .kot-items-head { display: flex; justify-content: space-between; font-size: 10px; font-weight: 900; border-bottom: 1px solid #000; padding-bottom: 2px; }
+  .kot-items { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; line-height: 1.4; }
+  .kot-items li { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; }
+  .kot-item-name { flex: 1; }
+  .kot-item-amt { white-space: nowrap; font-weight: 700; }
+  .kot-note { margin-top: 6px; border: 1.5px solid #000; padding: 4px 6px; font-size: 11px; }
+  .kot-note-label { font-weight: 900; font-size: 10px; }
+  .kot-total { display: flex; justify-content: space-between; font-size: 15px; font-weight: 900; }
+  .kot-pay { text-align: center; margin-top: 6px; padding: 3px; border: 1.5px solid #000; font-size: 12px; font-weight: 900; letter-spacing: 0.08em; }
+  .kot-footer { text-align: center; margin-top: 8px; font-size: 9px; }
+}
