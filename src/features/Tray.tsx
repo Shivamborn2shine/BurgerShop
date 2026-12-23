@@ -323,7 +323,7 @@ export default function Tray() {
                 key={totalPaise}
                 initial={{ scale: 1.12 }}
                 animate={{ scale: 1 }}
-                className="text-3xl font-extrabold tabular-nums"
+                className="h-num text-3xl"
               >
                 {formatINR(totalPaise)}
               </motion.span>

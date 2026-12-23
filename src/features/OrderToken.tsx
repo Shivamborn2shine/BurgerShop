@@ -254,7 +254,7 @@ export default function OrderToken() {
           key={tokenCode}
           initial={{ scale: 0.9 }}
           animate={{ scale: 1 }}
-          className="h-display mt-4 text-[64px] leading-none tracking-tight sm:text-[76px]"
+          className="h-num mt-4 text-[72px] leading-none tracking-wide sm:text-[84px]"
         >
           {tokenCode}
         </motion.div>
@@ -329,7 +329,7 @@ export default function OrderToken() {
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B3F06]">
             Counter Verification Code
           </div>
-          <div className="h-display mt-1 text-3xl tracking-wider text-char">
+          <div className="h-num mt-1 text-3xl tracking-wider text-char">
             {order.review_code}
           </div>
           <p className="mt-1 text-xs font-bold text-[#6B3F06]">
@@ -399,7 +399,7 @@ export default function OrderToken() {
           )}
           <div className="flex items-baseline justify-between">
             <span className="text-sm font-bold text-brown">{t('est_total')}</span>
-            <span className="text-2xl font-extrabold tabular-nums">{formatINR(order.total_paise)}</span>
+            <span className="h-num text-3xl">{formatINR(order.total_paise)}</span>
           </div>
         </div>
       </section>
@@ -427,7 +427,7 @@ export default function OrderToken() {
               <div key={r.id} className="card flex items-center justify-between gap-3 p-3.5">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-display text-lg font-extrabold text-red">
+                    <span className="h-num text-lg tracking-wide text-red">
                       {formatToken(r.token_no)}
                     </span>
                     <span className="rounded-full bg-cream px-2 py-0.5 text-[10px] font-bold uppercase text-brown">

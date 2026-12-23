@@ -1146,7 +1146,7 @@ export default function Counter() {
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="h-display text-2xl text-red">
+                                <span className="h-num text-2xl tracking-wide text-red">
                                   {formatToken(order.token_no)}
                                 </span>
                                 <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${STATUS_BADGE[order.status]}`}>
@@ -1197,7 +1197,7 @@ export default function Counter() {
                             </div>
 
                             <div className="flex flex-col items-end gap-1">
-                              <div className="text-xl font-extrabold tabular-nums">
+                              <div className="h-num text-xl">
                                 {formatINR(order.total_paise)}
                               </div>
                               {order.discount_paise > 0 && (
@@ -1255,7 +1255,7 @@ export default function Counter() {
                     <div className="truncate text-[10px] font-bold uppercase tracking-wider opacity-75">
                       {label}
                     </div>
-                    <div className="h-display mt-0.5 text-2xl leading-none tabular-nums">{count}</div>
+                    <div className="h-num mt-0.5 text-2xl leading-none">{count}</div>
                   </button>
                 ))}
               </div>
@@ -1362,7 +1362,7 @@ export default function Counter() {
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="h-display text-3xl leading-none text-red">{token}</span>
+                              <span className="h-num text-3xl leading-none tracking-wide text-red">{token}</span>
                               <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${STATUS_BADGE[order.status]}`}>
                                 {order.status}
                               </span>
@@ -1632,22 +1632,22 @@ export default function Counter() {
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <div className="card p-3.5">
                   <div className="text-[10px] font-bold uppercase text-brown">Total Guests</div>
-                  <div className="h-display mt-0.5 text-2xl">{customerStats.total}</div>
+                  <div className="h-num mt-0.5 text-3xl leading-tight">{customerStats.total}</div>
                   <div className="text-[11px] text-brown">Unique mobile numbers</div>
                 </div>
                 <div className="card p-3.5">
                   <div className="text-[10px] font-bold uppercase text-brown">Repeat Guests</div>
-                  <div className="h-display mt-0.5 text-2xl text-red">{customerStats.repeat}</div>
+                  <div className="h-num mt-0.5 text-3xl leading-tight text-red">{customerStats.repeat}</div>
                   <div className="text-[11px] text-brown">Visited 2+ times</div>
                 </div>
                 <div className="card p-3.5">
                   <div className="text-[10px] font-bold uppercase text-brown">WhatsApp Opt-in</div>
-                  <div className="h-display mt-0.5 text-2xl text-leaf">{customerStats.optInPct}%</div>
+                  <div className="h-num mt-0.5 text-3xl leading-tight text-leaf">{customerStats.optInPct}%</div>
                   <div className="text-[11px] text-brown">{customerStats.optedIn} reachable guests</div>
                 </div>
                 <div className="card p-3.5">
                   <div className="text-[10px] font-bold uppercase text-brown">Avg Lifetime Value</div>
-                  <div className="h-display mt-0.5 text-2xl">{formatINR(customerStats.avgLtv)}</div>
+                  <div className="h-num mt-0.5 text-3xl leading-tight">{formatINR(customerStats.avgLtv)}</div>
                   <div className="text-[11px] text-brown">Per active guest</div>
                 </div>
               </div>
@@ -1732,7 +1732,7 @@ export default function Counter() {
                               <div className="font-mono text-xs text-brown">+91 {c.mobile}</div>
                             </div>
                             <div className="text-right">
-                              <div className="text-base font-extrabold tabular-nums">
+                              <div className="h-num text-lg">
                                 {formatINR(c.totalSpentPaise)}
                               </div>
                               <div className="text-[11px] font-semibold text-brown">
@@ -1847,28 +1847,28 @@ export default function Counter() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 <div className="card p-4">
                   <div className="text-[11px] font-bold uppercase text-brown">Orders</div>
-                  <div className="h-display mt-1 text-2xl">{reportSummary.validOrders}</div>
+                  <div className="h-num mt-1 text-3xl leading-tight">{reportSummary.validOrders}</div>
                   <div className="text-[11px] text-brown">{reportSummary.cancelled} cancelled</div>
                 </div>
                 <div className="card p-4">
                   <div className="text-[11px] font-bold uppercase text-brown">Gross Sales</div>
-                  <div className="h-display mt-1 text-2xl">{formatINR(reportSummary.grossPaise)}</div>
+                  <div className="h-num mt-1 text-3xl leading-tight">{formatINR(reportSummary.grossPaise)}</div>
                 </div>
                 <div className="card p-4">
                   <div className="text-[11px] font-bold uppercase text-leaf">Cash Paid</div>
-                  <div className="h-display mt-1 text-2xl text-leaf">{formatINR(reportSummary.cashPaise)}</div>
+                  <div className="h-num mt-1 text-3xl leading-tight text-leaf">{formatINR(reportSummary.cashPaise)}</div>
                 </div>
                 <div className="card p-4">
                   <div className="text-[11px] font-bold uppercase text-blue-800">UPI Paid</div>
-                  <div className="h-display mt-1 text-2xl text-blue-800">{formatINR(reportSummary.upiPaise)}</div>
+                  <div className="h-num mt-1 text-3xl leading-tight text-blue-800">{formatINR(reportSummary.upiPaise)}</div>
                 </div>
                 <div className="card p-4">
                   <div className="text-[11px] font-bold uppercase text-red">Unpaid</div>
-                  <div className="h-display mt-1 text-2xl text-red">{formatINR(reportSummary.unpaidPaise)}</div>
+                  <div className="h-num mt-1 text-3xl leading-tight text-red">{formatINR(reportSummary.unpaidPaise)}</div>
                 </div>
                 <div className="card p-4">
                   <div className="text-[11px] font-bold uppercase text-brown">Repeat Rate</div>
-                  <div className="h-display mt-1 text-2xl">{reportSummary.repeatRate}%</div>
+                  <div className="h-num mt-1 text-3xl leading-tight">{reportSummary.repeatRate}%</div>
                   <div className="text-[11px] text-brown">Perks: {formatINR(reportSummary.discountsPaise)}</div>
                 </div>
               </div>

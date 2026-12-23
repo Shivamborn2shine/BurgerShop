@@ -156,12 +156,12 @@ export function CounterCustomerDrawer({
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div className="card p-3">
               <div className="text-[10px] font-bold uppercase text-brown">Valid Visits</div>
-              <div className="h-display mt-0.5 text-2xl">{customer.visits}</div>
+              <div className="h-num mt-0.5 text-3xl leading-tight">{customer.visits}</div>
               <div className="text-[10px] text-brown">{customer.orders.length} total orders</div>
             </div>
             <div className="card p-3">
               <div className="text-[10px] font-bold uppercase text-brown">Lifetime Spend</div>
-              <div className="h-display mt-0.5 text-2xl text-red">
+              <div className="h-num mt-0.5 text-3xl leading-tight text-red">
                 {formatINR(customer.totalSpentPaise)}
               </div>
               <div className="text-[10px] text-brown">
@@ -170,7 +170,7 @@ export function CounterCustomerDrawer({
             </div>
             <div className="card p-3">
               <div className="text-[10px] font-bold uppercase text-brown">Avg Order</div>
-              <div className="h-display mt-0.5 text-2xl">
+              <div className="h-num mt-0.5 text-3xl leading-tight">
                 {formatINR(customer.avgOrderPaise)}
               </div>
               <div className="text-[10px] text-brown">Per valid visit</div>
@@ -235,7 +235,7 @@ export function CounterCustomerDrawer({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="h-display text-xl text-red">
+                      <span className="h-num text-xl tracking-wide text-red">
                         {formatToken(order.token_no)}
                       </span>
                       <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${STATUS_STYLE[order.status]}`}>
@@ -253,7 +253,7 @@ export function CounterCustomerDrawer({
                   </div>
 
                   <div className="text-right">
-                    <div className="text-base font-extrabold tabular-nums">
+                    <div className="h-num text-lg">
                       {formatINR(order.total_paise)}
                     </div>
                     <div className="text-[10px] font-extrabold uppercase text-brown">

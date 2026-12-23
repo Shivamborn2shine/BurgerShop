@@ -114,7 +114,7 @@ export function CounterKds({
                 <div>
                   <div className="mb-3 flex items-start justify-between gap-2 border-b border-white/10 pb-3">
                     <div>
-                      <div className="h-display text-4xl leading-none tracking-tight text-white">
+                      <div className="h-num text-5xl leading-none tracking-wide text-white">
                         {formatToken(order.token_no)}
                       </div>
                       <div className="mt-1 text-xs font-extrabold uppercase tracking-wider text-amber">

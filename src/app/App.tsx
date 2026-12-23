@@ -59,7 +59,7 @@ function ActiveTokenPill() {
       className="fixed bottom-20 right-4 z-30 inline-flex items-center gap-2 rounded-full bg-char px-4 py-2.5 text-xs font-extrabold text-cream shadow-lift tap md:bottom-5"
     >
       <span className="h-2 w-2 animate-pulse rounded-full bg-amber" />
-      <span>{t('ord_active_pill')} {formatToken(active.token_no)}</span>
+      <span>{t('ord_active_pill')} <span className="h-num tracking-wide">{formatToken(active.token_no)}</span></span>
       <ArrowRight className="h-3.5 w-3.5 text-amber" />
     </Link>
   );

@@ -219,7 +219,7 @@ export default function Review() {
                     <div className="text-[11px] font-extrabold uppercase tracking-wider text-leaf">
                       ✓ Counter Verification Pass{orderToken ? ` · ${orderToken}` : ''}
                     </div>
-                    <div className="h-display mt-1 text-3xl tracking-wider text-char">
+                    <div className="h-num mt-1 text-3xl tracking-wider text-char">
                       {reviewCode}
                     </div>
                     <p className="mt-1 text-xs font-bold text-char">

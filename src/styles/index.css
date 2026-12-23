@@ -23,6 +23,7 @@ body { @apply bg-cream text-char font-sans antialiased; text-rendering: optimize
 .btn-ghost { @apply btn border border-line bg-paper text-char hover:border-red/40; }
 .card { @apply rounded-[18px] bg-paper shadow-card sm:rounded-[20px]; }
 .h-display { @apply font-display font-extrabold tracking-tight; font-variation-settings: 'opsz' 144; }
+.h-num { @apply font-num font-bold tracking-tight tabular-nums; }
 .eyebrow { @apply text-[11px] font-extrabold uppercase tracking-[.18em] text-red; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 
