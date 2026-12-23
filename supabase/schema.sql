@@ -185,6 +185,9 @@ create index if not exists orders_expires_idx
 create index if not exists order_items_order_id_idx
   on public.order_items (order_id);
 
+create index if not exists order_items_menu_item_id_idx
+  on public.order_items (menu_item_id);
+
 create index if not exists feedback_created_idx
   on public.feedback (resolved, created_at desc);
 
@@ -437,6 +440,7 @@ declare
   v_clean_mobile text;
   v_clean_table text;
   v_clean_note text;
+  v_mob_key text;
   v_last_hit timestamptz;
   v_line jsonb;
   v_item_id text;
@@ -502,14 +506,24 @@ begin
   where status = 'received'
     and expires_at <= now();
 
+  -- 30s rate limit by device/IP key AND by mobile number
   if coalesce(trim(p_ip_hash), '') <> '' then
     select r.last_order_at into v_last_hit
     from public.order_rate_limits r
-    where r.key = p_ip_hash;
+    where r.key = left(trim(p_ip_hash), 64);
 
     if v_last_hit is not null and v_last_hit > now() - interval '30 seconds' then
       raise exception 'RATE_LIMITED';
     end if;
+  end if;
+
+  v_mob_key := 'mob:' || v_clean_mobile;
+  select r.last_order_at into v_last_hit
+  from public.order_rate_limits r
+  where r.key = v_mob_key;
+
+  if v_last_hit is not null and v_last_hit > now() - interval '30 seconds' then
+    raise exception 'RATE_LIMITED';
   end if;
 
   select count(*) into v_active_count
@@ -630,16 +644,57 @@ begin
 
   if coalesce(trim(p_ip_hash), '') <> '' then
     insert into public.order_rate_limits (key, last_order_at)
-    values (p_ip_hash, now())
+    values (left(trim(p_ip_hash), 64), now())
     on conflict (key) do update set last_order_at = excluded.last_order_at;
   end if;
+
+  insert into public.order_rate_limits (key, last_order_at)
+  values (v_mob_key, now())
+  on conflict (key) do update set last_order_at = excluded.last_order_at;
 
   return private.build_order_json(v_order_id, true);
 end;
 $$;
 
-revoke all on function public.place_order(uuid, text, text, text, text, text, jsonb, text, boolean, boolean) from public, anon, authenticated;
-grant execute on function public.place_order(uuid, text, text, text, text, text, jsonb, text, boolean, boolean) to service_role;
+revoke all on function public.place_order(uuid, text, text, text, text, text, jsonb, text, boolean, boolean) from public;
+grant execute on function public.place_order(uuid, text, text, text, text, text, jsonb, text, boolean, boolean) to anon, authenticated, service_role;
+
+-- 8b. Public private-feedback submit RPC (works directly even without /api/feedback)
+create or replace function public.submit_feedback(
+  p_categories text[] default '{}',
+  p_score integer default null,
+  p_message text default '',
+  p_lang text default 'en'
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_cats text[];
+  v_score integer;
+  v_msg text;
+  v_lang text;
+begin
+  v_cats := coalesce(p_categories[1:10], '{}'::text[]);
+  v_score := case when p_score is not null and p_score between 1 and 5 then p_score else null end;
+  v_msg := left(trim(coalesce(p_message, '')), 1000);
+  v_lang := case when p_lang in ('hi', 'hinglish') then p_lang else 'en' end;
+
+  if coalesce(array_length(v_cats, 1), 0) = 0 and v_score is null and char_length(v_msg) < 3 then
+    raise exception 'EMPTY_FEEDBACK';
+  end if;
+
+  insert into public.feedback (categories, score, message, lang, resolved)
+  values (v_cats, v_score, v_msg, v_lang, false);
+
+  return true;
+end;
+$$;
+
+revoke all on function public.submit_feedback(text[], integer, text, text) from public;
+grant execute on function public.submit_feedback(text[], integer, text, text) to anon, authenticated, service_role;
 
 -- 9. Place walk-in / phone order RPC (staff only, bypasses IP/mobile limits)
 create or replace function public.place_counter_order(

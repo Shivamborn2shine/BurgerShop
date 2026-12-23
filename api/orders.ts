@@ -1,12 +1,9 @@
 /**
  * /api/orders — Vercel serverless function (Node runtime).
- * POST /api/orders  → Validates payload, hashes client IP, calls Supabase `place_order` RPC
- *                     using the server-only secret key (prices & token computed inside Postgres).
- * GET  /api/orders?id=<uuid> → Public lookup of a single order by UUID (mobile masked).
+ * Self-contained (zero relative TS imports) so Vercel Node ESM always resolves cleanly.
  */
 import { createHash } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { isUuid, validateOrderPayload } from '../src/lib/orderTypes';
 
 type Req = {
   method?: string;
@@ -20,9 +17,98 @@ type Res = {
   setHeader: (k: string, v: string) => void;
 };
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (v: string) => UUID_RE.test(v.trim());
+
+function normalizeMobile(raw: string): string {
+  let digits = String(raw ?? '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  return /^[6-9]\d{9}$/.test(digits) ? digits : '';
+}
+
+function validatePayload(input: unknown) {
+  if (!input || typeof input !== 'object') {
+    return { ok: false as const, field: 'body', message: 'Invalid order request.' };
+  }
+  const b = input as Record<string, unknown>;
+  const idempotencyKey = typeof b.idempotencyKey === 'string' ? b.idempotencyKey.trim() : '';
+  if (!isUuid(idempotencyKey)) {
+    return { ok: false as const, field: 'idempotencyKey', message: 'Missing or invalid order key. Please retry.' };
+  }
+  const customerName = typeof b.customerName === 'string' ? b.customerName.trim().replace(/\s+/g, ' ') : '';
+  if (customerName.length < 1 || customerName.length > 80) {
+    return { ok: false as const, field: 'customerName', message: 'Please enter your name (1–80 characters).' };
+  }
+  const mobile = normalizeMobile(typeof b.mobile === 'string' ? b.mobile : '');
+  if (!mobile) {
+    return { ok: false as const, field: 'mobile', message: 'Please enter a valid 10-digit Indian mobile number.' };
+  }
+  const orderType = b.orderType === 'dine_in' || b.orderType === 'takeaway' ? b.orderType : null;
+  if (!orderType) {
+    return { ok: false as const, field: 'orderType', message: 'Choose Dine-in or Takeaway.' };
+  }
+  const rawTable = typeof b.tableNo === 'string' ? b.tableNo.trim().toUpperCase() : '';
+  const tableNo = orderType === 'dine_in' ? rawTable.slice(0, 16) : '';
+  const note = typeof b.note === 'string' ? b.note.trim().slice(0, 250) : '';
+  const claimPerk = Boolean(b.claimPerk);
+  const marketingConsent = Boolean(b.marketingConsent);
+
+  if (!Array.isArray(b.items) || b.items.length === 0) {
+    return { ok: false as const, field: 'items', message: 'Your tray is empty.' };
+  }
+  if (b.items.length > 30) {
+    return { ok: false as const, field: 'items', message: 'Too many separate items in one order (max 30).' };
+  }
+
+  const merged = new Map<string, number>();
+  for (const raw of b.items) {
+    if (!raw || typeof raw !== 'object') {
+      return { ok: false as const, field: 'items', message: 'Invalid item in tray.' };
+    }
+    const line = raw as Record<string, unknown>;
+    const id =
+      typeof line.menuItemId === 'string'
+        ? line.menuItemId.trim()
+        : typeof line.menu_item_id === 'string'
+          ? line.menu_item_id.trim()
+          : '';
+    const qty = Number(line.qty);
+    if (!id || !Number.isInteger(qty) || qty < 1 || qty > 20) {
+      return { ok: false as const, field: 'items', message: 'Each item must have a valid quantity (1–20).' };
+    }
+    const nextQty = (merged.get(id) ?? 0) + qty;
+    if (nextQty > 20) {
+      return { ok: false as const, field: 'items', message: 'Maximum quantity per item is 20.' };
+    }
+    merged.set(id, nextQty);
+  }
+
+  return {
+    ok: true as const,
+    data: {
+      idempotencyKey,
+      customerName,
+      mobile,
+      orderType,
+      tableNo,
+      note,
+      claimPerk,
+      marketingConsent,
+      items: Array.from(merged.entries()).map(([menu_item_id, qty]) => ({ menu_item_id, qty })),
+    },
+  };
+}
+
 function getServerClient() {
   const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
-  const key = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const key = (
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    ''
+  ).trim();
   if (!url || !key) return null;
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -39,53 +125,25 @@ function hashClientIp(req: Req): string {
 
 function mapRpcError(message: string): { status: number; code: string; message: string } {
   if (message.includes('ORDERING_PAUSED')) {
-    return {
-      status: 503,
-      code: 'ordering_paused',
-      message: 'Online ordering is temporarily paused. Please order at the counter.',
-    };
+    return { status: 503, code: 'ordering_paused', message: 'Online ordering is temporarily paused. Please order at the counter.' };
   }
   if (message.includes('RATE_LIMITED')) {
-    return {
-      status: 429,
-      code: 'rate_limited',
-      message: 'Please wait 30 seconds before placing another order.',
-    };
+    return { status: 429, code: 'rate_limited', message: 'Please wait 30 seconds before placing another order.' };
   }
   if (message.includes('MAX_ACTIVE_ORDERS')) {
-    return {
-      status: 429,
-      code: 'max_active_orders',
-      message: 'This mobile number already has 3 active orders. Please wait for one to finish.',
-    };
+    return { status: 429, code: 'max_active_orders', message: 'This mobile number already has 3 active orders. Please wait for one to finish.' };
   }
   if (message.includes('ITEM_UNAVAILABLE')) {
     const item = message.split('ITEM_UNAVAILABLE:')[1]?.trim() || 'An item';
-    return {
-      status: 409,
-      code: 'item_unavailable',
-      message: `${item} is currently sold out. Please remove it from your tray and try again.`,
-    };
+    return { status: 409, code: 'item_unavailable', message: `${item} is currently sold out. Please remove it from your tray and try again.` };
   }
   if (message.includes('INVALID_ITEMS')) {
-    return {
-      status: 400,
-      code: 'invalid_items',
-      message: 'Some items in your tray are invalid. Please refresh the menu and try again.',
-    };
+    return { status: 400, code: 'invalid_items', message: 'Some items in your tray are invalid. Please refresh the menu and try again.' };
   }
   if (message.includes('INVALID_INPUT')) {
-    return {
-      status: 400,
-      code: 'invalid_input',
-      message: 'Please check your name, mobile number, and order details.',
-    };
+    return { status: 400, code: 'invalid_input', message: 'Please check your name, mobile number, and order details.' };
   }
-  return {
-    status: 500,
-    code: 'order_failed',
-    message: 'Could not place your order right now. Please try again or order at the counter.',
-  };
+  return { status: 500, code: 'order_failed', message: 'Could not place your order right now. Please try again or order at the counter.' };
 }
 
 export default async function handler(req: Req, res: Res) {
@@ -94,10 +152,7 @@ export default async function handler(req: Req, res: Res) {
   const supabase = getServerClient();
   if (!supabase) {
     return res.status(503).json({
-      error: {
-        code: 'ordering_not_configured',
-        message: 'Ordering backend is not connected yet.',
-      },
+      error: { code: 'ordering_not_configured', message: 'Ordering backend is not connected yet.' },
     });
   }
 
@@ -130,7 +185,7 @@ export default async function handler(req: Req, res: Res) {
     }
   }
 
-  const validation = validateOrderPayload(parsedBody);
+  const validation = validatePayload(parsedBody);
   if (!validation.ok) {
     return res.status(400).json({
       error: { code: 'invalid_input', field: validation.field, message: validation.message },
