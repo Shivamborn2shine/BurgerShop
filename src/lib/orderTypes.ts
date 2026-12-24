@@ -56,6 +56,11 @@ export interface CustomWhatsAppSendRecipient {
   message: string;
 }
 
+export interface CustomWhatsAppTemplateRecipient {
+  mobile: string;
+  params?: string[];
+}
+
 export interface CustomWhatsAppSendResult {
   mobileLast4: string;
   status: 'sent' | 'skipped' | 'failed' | 'ambiguous';

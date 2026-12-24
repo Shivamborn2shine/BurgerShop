@@ -2,9 +2,12 @@ import { useMemo, useState } from 'react';
 import {
   Check,
   ExternalLink,
+  FileText,
   MessageCircle,
+  Plus,
   RotateCcw,
   Send,
+  Trash2,
   User,
   Users,
 } from 'lucide-react';
@@ -17,8 +20,12 @@ import {
   type WhatsAppActiveWindow,
   type WhatsAppOptOutSummary,
 } from '../lib/orderTypes';
-import { sendCustomWhatsAppViaApi } from '../lib/orderApi';
+import {
+  sendCustomWhatsAppViaApi,
+  sendTemplateWhatsAppViaApi,
+} from '../lib/orderApi';
 
+type ComposeType = 'template' | 'text';
 type AudienceMode = 'single' | 'group';
 type GroupFilter =
   | 'opted_in'
@@ -55,6 +62,43 @@ const MESSAGE_PRESETS: { label: string; text: string }[] = [
     text: 'Thanks for visiting The Hunger Hub, {name}! Hope you loved your {dish} — see you again soon! 😊',
   },
   { label: 'Blank', text: '' },
+];
+
+const TEMPLATE_PRESETS: {
+  label: string;
+  name: string;
+  language: string;
+  params: string[];
+  note: string;
+}[] = [
+  {
+    label: 'hello_world (Test)',
+    name: 'hello_world',
+    language: 'en_US',
+    params: [],
+    note: 'Pre-approved on every Meta sandbox/account — 0 parameters, no 24h window needed.',
+  },
+  {
+    label: 'hh_order_ready',
+    name: 'hh_order_ready',
+    language: 'en',
+    params: ['HH-001', 'Rs 150'],
+    note: 'Order ready alert (needs Meta approval first). {{1}} token, {{2}} amount.',
+  },
+  {
+    label: 'hh_order_cancelled',
+    name: 'hh_order_cancelled',
+    language: 'en',
+    params: ['HH-001', 'Cancelled at counter'],
+    note: 'Cancellation alert (needs Meta approval first). {{1}} token, {{2}} reason.',
+  },
+  {
+    label: 'Custom Template',
+    name: '',
+    language: 'en',
+    params: [],
+    note: 'Type any Meta-approved template name, language code, and body variables.',
+  },
 ];
 
 function renderCustomMessage(
@@ -99,6 +143,7 @@ export function CounterWhatsAppComposer({
   isLiveBackend: boolean;
   onAfterApiSend: () => void;
 }) {
+  const [composeType, setComposeType] = useState<ComposeType>('template');
   const [mode, setMode] = useState<AudienceMode>('single');
   const [singleName, setSingleName] = useState('');
   const [singleMobile, setSingleMobile] = useState('');
@@ -107,10 +152,17 @@ export function CounterWhatsAppComposer({
   const [group, setGroup] = useState<GroupFilter>('opted_in');
   const [deselected, setDeselected] = useState<Set<string>>(new Set());
 
+  // Custom text state
   const [draft, setDraft] = useState(MESSAGE_PRESETS[0].text);
   const [waOpened, setWaOpened] = useState<Set<string>>(new Set());
-
   const [allowUnrecordedSingle, setAllowUnrecordedSingle] = useState(false);
+
+  // Pre-approved template state
+  const [templateName, setTemplateName] = useState(TEMPLATE_PRESETS[0].name);
+  const [templateLang, setTemplateLang] = useState(TEMPLATE_PRESETS[0].language);
+  const [templateParams, setTemplateParams] = useState<string[]>(TEMPLATE_PRESETS[0].params);
+  const [templateNote, setTemplateNote] = useState(TEMPLATE_PRESETS[0].note);
+
   const [apiBusy, setApiBusy] = useState(false);
   const [apiFeedback, setApiFeedback] = useState('');
   const [apiError, setApiError] = useState('');
@@ -159,14 +211,16 @@ export function CounterWhatsAppComposer({
     }));
   }, [mode, singleNormalized, singleName, singleDish, customers, selectedGroupGuests]);
 
-  const previewText = useMemo(() => {
-    const sample = targetList[0] ?? {
-      name: 'Shivam',
-      favoriteDish: 'Steamed Momos',
-      visits: 3,
-    };
-    return renderCustomMessage(draft, sample) || 'Your message preview will appear here…';
-  }, [draft, targetList]);
+  const sampleGuest = targetList[0] ?? {
+    name: 'Shivam',
+    favoriteDish: 'Steamed Momos',
+    visits: 3,
+  };
+
+  const previewText = useMemo(
+    () => renderCustomMessage(draft, sampleGuest) || 'Your message preview will appear here…',
+    [draft, sampleGuest]
+  );
 
   const insertVar = (token: string) => {
     setDraft((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${token}`.slice(0, 1000));
@@ -192,7 +246,17 @@ export function CounterWhatsAppComposer({
     setSingleDish(c.favoriteDish);
   };
 
-  const handleSendViaApi = async () => {
+  const applyTemplatePreset = (preset: (typeof TEMPLATE_PRESETS)[number]) => {
+    setTemplateName(preset.name);
+    setTemplateLang(preset.language);
+    setTemplateParams([...preset.params]);
+    setTemplateNote(preset.note);
+    setApiError('');
+    setApiFeedback('');
+    setApiResults([]);
+  };
+
+  const handleSendTextViaApi = async () => {
     if (!targetList.length || !draft.trim() || apiBusy) return;
     setApiError('');
     setApiFeedback('');
@@ -223,6 +287,38 @@ export function CounterWhatsAppComposer({
     }
   };
 
+  const handleSendTemplateViaApi = async () => {
+    const cleanName = templateName.trim().toLowerCase();
+    if (!targetList.length || !cleanName || apiBusy) return;
+    setApiError('');
+    setApiFeedback('');
+    setApiResults([]);
+    setApiBusy(true);
+    try {
+      const res = await sendTemplateWhatsAppViaApi({
+        templateName: cleanName,
+        languageCode: templateLang.trim() || 'en',
+        recipients: targetList.map((t) => ({
+          mobile: t.mobile,
+          params: templateParams.map((p) => renderCustomMessage(p, t) || '-'),
+        })),
+      });
+      if (!res.ok) {
+        setApiError(res.message);
+        return;
+      }
+      setApiResults(res.results);
+      setApiFeedback(
+        `Template sent: ${res.summary.sent} sent · ${res.summary.skipped} skipped · ${res.summary.failed} failed${
+          res.summary.ambiguous ? ` · ${res.summary.ambiguous} unconfirmed` : ''
+        }`
+      );
+      onAfterApiSend();
+    } finally {
+      setApiBusy(false);
+    }
+  };
+
   const markOpened = (mobile: string) => {
     setWaOpened((prev) => new Set(prev).add(mobile));
   };
@@ -235,9 +331,9 @@ export function CounterWhatsAppComposer({
     <section className="card space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="h-display text-xl">Custom Message Composer</h2>
+          <h2 className="h-display text-xl">Message &amp; Template Composer</h2>
           <p className="text-xs text-brown">
-            Send personalized messages to <strong>1 customer</strong> or a <strong>group</strong> — free via <strong>WA App Queue</strong> (everyone, ₹0) or via <strong>Meta API</strong> (₹0 inside open 24h windows).
+            Send <strong>pre-approved Meta templates</strong> anytime (no 24h window needed), or <strong>custom text</strong> (free via WA App, or ₹0 via API inside an open 24h window).
           </p>
         </div>
 
@@ -261,6 +357,55 @@ export function CounterWhatsAppComposer({
             <Users className="h-3.5 w-3.5" /> Group
           </button>
         </div>
+      </div>
+
+      {/* Mode Switcher: Pre-Approved Template vs Custom Text */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => {
+            setComposeType('template');
+            setApiError('');
+            setApiFeedback('');
+            setApiResults([]);
+          }}
+          className={`flex items-center gap-2 rounded-2xl border-2 px-4 py-2.5 text-left tap ${
+            composeType === 'template'
+              ? 'border-leaf bg-leaf/10 text-char'
+              : 'border-line bg-cream/60 text-brown'
+          }`}
+        >
+          <FileText className="h-4 w-4 shrink-0 text-leaf" />
+          <div>
+            <div className="text-xs font-extrabold">Pre-Approved Template (Anytime)</div>
+            <div className="text-[11px] font-medium text-brown">
+              No 24h window needed · includes <code>hello_world</code> test
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setComposeType('text');
+            setApiError('');
+            setApiFeedback('');
+            setApiResults([]);
+          }}
+          className={`flex items-center gap-2 rounded-2xl border-2 px-4 py-2.5 text-left tap ${
+            composeType === 'text'
+              ? 'border-red bg-red/5 text-char'
+              : 'border-line bg-cream/60 text-brown'
+          }`}
+        >
+          <MessageCircle className="h-4 w-4 shrink-0 text-red" />
+          <div>
+            <div className="text-xs font-extrabold">Custom Text (24h Window / Free WA App)</div>
+            <div className="text-[11px] font-medium text-brown">
+              Write anything · ₹0 via API after guest sends “Hi”
+            </div>
+          </div>
+        </button>
       </div>
 
       {/* Audience Selection */}
@@ -311,13 +456,17 @@ export function CounterWhatsAppComposer({
           </div>
           {singleNormalized && (
             <div className="flex flex-wrap gap-1.5 text-[10px] font-extrabold">
-              {openWindowLast4Set.has(singleNormalized.slice(-4)) ? (
+              {composeType === 'template' ? (
+                <span className="rounded-full bg-leaf/15 px-2.5 py-0.5 text-leaf">
+                  ✓ Templates don’t need a 24h window
+                </span>
+              ) : openWindowLast4Set.has(singleNormalized.slice(-4)) ? (
                 <span className="rounded-full bg-leaf/15 px-2.5 py-0.5 text-leaf">
                   ✓ 24h API window looks open
                 </span>
               ) : (
                 <span className="rounded-full bg-amber/20 px-2.5 py-0.5 text-[#6B3F06]">
-                  24h window not recorded (API works only if they texted your Meta number in last 24h; WA App always works)
+                  To test 24h custom text API now: send “Hi” from this phone to your Meta number first
                 </span>
               )}
               {optOutLast4Set.has(singleNormalized.slice(-4)) && (
@@ -370,7 +519,7 @@ export function CounterWhatsAppComposer({
 
           {!groupCandidates.length ? (
             <p className="text-xs text-brown">
-              No marketing opted-in customers in this group yet. Switch to <strong>Single</strong> to message any number directly via WA App.
+              No marketing opted-in customers in this group yet. Switch to <strong>Single</strong> to send to any number directly.
             </p>
           ) : (
             <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-line bg-paper p-2">
@@ -415,112 +564,274 @@ export function CounterWhatsAppComposer({
         </div>
       )}
 
-      {/* Composer & Preview */}
-      <div className="grid gap-3 lg:grid-cols-3">
-        <div className="space-y-2 lg:col-span-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-brown">
-              Presets:
-            </span>
-            {MESSAGE_PRESETS.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => setDraft(p.text)}
-                className="rounded-full border border-line bg-cream px-2.5 py-0.5 text-[11px] font-bold text-char hover:border-red"
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <textarea
-            rows={4}
-            maxLength={1000}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Write your custom WhatsApp message…"
-            className="w-full resize-none rounded-2xl border border-line bg-cream/60 p-3 text-sm outline-none focus:border-red"
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      {/* Body: Template Mode vs Custom Text Mode */}
+      {composeType === 'template' ? (
+        <div className="grid gap-3 lg:grid-cols-3">
+          <div className="space-y-3 lg:col-span-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-bold text-brown">Insert:</span>
-              {['{name}', '{dish}', '{visits}'].map((tok) => (
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-brown">
+                Presets:
+              </span>
+              {TEMPLATE_PRESETS.map((p) => (
                 <button
-                  key={tok}
+                  key={p.label}
                   type="button"
-                  onClick={() => insertVar(tok)}
-                  className="rounded-full bg-paper px-2 py-0.5 font-mono font-bold text-red ring-1 ring-line hover:bg-red/5"
+                  onClick={() => applyTemplatePreset(p)}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                    templateName === p.name && p.name !== ''
+                      ? 'border-leaf bg-leaf text-cream'
+                      : 'border-line bg-cream text-char hover:border-leaf'
+                  }`}
                 >
-                  + {tok}
+                  {p.label}
                 </button>
               ))}
             </div>
-            <span className="tabular-nums text-brown">{draft.length}/1000</span>
-          </div>
-        </div>
 
-        {/* Live WhatsApp Bubble Preview */}
-        <div className="flex flex-col justify-between rounded-2xl border border-line bg-[#efeae2] p-3.5">
-          <div>
-            <div className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-[#54656f]">
-              Preview {targetList[0] ? `(${targetList[0].name})` : '(Sample)'}
+            {templateNote && (
+              <p className="text-[11px] font-semibold text-brown">{templateNote}</p>
+            )}
+
+            <div className="grid gap-2 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-brown">
+                  Meta Template Name
+                </label>
+                <input
+                  type="text"
+                  value={templateName}
+                  onChange={(e) => setTemplateName(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+                  placeholder="e.g. hello_world"
+                  className="h-10 w-full rounded-xl border border-line bg-cream/60 px-3 font-mono text-sm outline-none focus:border-leaf"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-brown">
+                  Language Code
+                </label>
+                <input
+                  type="text"
+                  value={templateLang}
+                  onChange={(e) => setTemplateLang(e.target.value.trim())}
+                  placeholder="en_US"
+                  className="h-10 w-full rounded-xl border border-line bg-cream/60 px-3 font-mono text-sm outline-none focus:border-leaf"
+                />
+              </div>
             </div>
-            <div className="whitespace-pre-wrap break-words rounded-2xl rounded-tl-sm bg-white p-3 text-xs leading-relaxed text-[#111b21] shadow-sm">
-              {previewText}
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-brown">
+                  Body Parameters ({templateParams.length}) — supports {'{name}'}, {'{dish}'}, {'{visits}'}
+                </span>
+                <button
+                  type="button"
+                  disabled={templateParams.length >= 10}
+                  onClick={() => setTemplateParams((prev) => [...prev, ''])}
+                  className="inline-flex items-center gap-1 rounded-full bg-cream px-2.5 py-0.5 text-[11px] font-bold text-char hover:bg-leaf/15 disabled:opacity-40"
+                >
+                  <Plus className="h-3 w-3" /> Add Param
+                </button>
+              </div>
+              {templateParams.length === 0 ? (
+                <div className="rounded-xl bg-cream/50 px-3 py-2 text-[11px] text-brown">
+                  0 parameters (exact match for <code>hello_world</code>).
+                </div>
+              ) : (
+                templateParams.map((val, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <span className="w-10 shrink-0 rounded-lg bg-cream px-2 py-1.5 text-center font-mono text-xs font-extrabold text-red">
+                      {`{{${idx + 1}}}`}
+                    </span>
+                    <input
+                      type="text"
+                      value={val}
+                      onChange={(e) =>
+                        setTemplateParams((prev) =>
+                          prev.map((p, i) => (i === idx ? e.target.value : p))
+                        )
+                      }
+                      placeholder={`Value for {{${idx + 1}}}`}
+                      className="h-9 flex-1 rounded-xl border border-line bg-paper px-3 text-xs outline-none focus:border-leaf"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTemplateParams((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      aria-label={`Remove parameter ${idx + 1}`}
+                      className="rounded-lg p-1.5 text-brown hover:bg-red/10 hover:text-red"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
             </div>
           </div>
-          <div className="mt-2 text-[10px] font-semibold text-[#54656f]">
-            API sends never store message text in DB.
+
+          {/* Live Template Preview */}
+          <div className="flex flex-col justify-between rounded-2xl border border-line bg-[#efeae2] p-3.5">
+            <div>
+              <div className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-[#54656f]">
+                Template Payload Preview
+              </div>
+              <div className="space-y-1.5 rounded-2xl rounded-tl-sm bg-white p-3 text-xs text-[#111b21] shadow-sm">
+                <div className="font-mono font-bold text-leaf">
+                  {templateName || '(template name)'} ({templateLang || 'en'})
+                </div>
+                {templateParams.length === 0 ? (
+                  <div className="text-[11px] text-[#54656f]">
+                    0 body parameters (components omitted)
+                  </div>
+                ) : (
+                  <ul className="space-y-0.5 text-[11px]">
+                    {templateParams.map((p, i) => (
+                      <li key={i}>
+                        <code className="text-red">{`{{${i + 1}}}`}</code>:{' '}
+                        <strong>{renderCustomMessage(p, sampleGuest) || '-'}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+            <div className="mt-2 text-[10px] font-semibold text-[#54656f]">
+              Works anytime — no 24h window needed. Only approved Meta templates will deliver.
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="grid gap-3 lg:grid-cols-3">
+          <div className="space-y-2 lg:col-span-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-brown">
+                Presets:
+              </span>
+              {MESSAGE_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => setDraft(p.text)}
+                  className="rounded-full border border-line bg-cream px-2.5 py-0.5 text-[11px] font-bold text-char hover:border-red"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              rows={4}
+              maxLength={1000}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Write your custom WhatsApp message…"
+              className="w-full resize-none rounded-2xl border border-line bg-cream/60 p-3 text-sm outline-none focus:border-red"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-bold text-brown">Insert:</span>
+                {['{name}', '{dish}', '{visits}'].map((tok) => (
+                  <button
+                    key={tok}
+                    type="button"
+                    onClick={() => insertVar(tok)}
+                    className="rounded-full bg-paper px-2 py-0.5 font-mono font-bold text-red ring-1 ring-line hover:bg-red/5"
+                  >
+                    + {tok}
+                  </button>
+                ))}
+              </div>
+              <span className="tabular-nums text-brown">{draft.length}/1000</span>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-2xl border border-line bg-[#efeae2] p-3.5">
+            <div>
+              <div className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-[#54656f]">
+                Preview {targetList[0] ? `(${targetList[0].name})` : '(Sample)'}
+              </div>
+              <div className="whitespace-pre-wrap break-words rounded-2xl rounded-tl-sm bg-white p-3 text-xs leading-relaxed text-[#111b21] shadow-sm">
+                {previewText}
+              </div>
+            </div>
+            <div className="mt-2 text-[10px] font-semibold text-[#54656f]">
+              API sends never store message text in DB.
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Send Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
         <div className="flex flex-wrap items-center gap-2">
-          {isLiveBackend && (
-            <button
-              type="button"
-              disabled={!targetList.length || !draft.trim() || apiBusy}
-              onClick={handleSendViaApi}
-              className="btn !min-h-[40px] bg-leaf !px-4 !py-2 !text-xs text-cream disabled:opacity-50"
-            >
-              <Send className="h-3.5 w-3.5" />
-              {apiBusy
-                ? 'Sending…'
-                : mode === 'single'
-                  ? 'Send via API (24h Window)'
-                  : `Send via API (${activeWindowTargetCount} in 24h)`}
-            </button>
-          )}
+          {composeType === 'template' ? (
+            isLiveBackend ? (
+              <button
+                type="button"
+                disabled={!targetList.length || !templateName.trim() || apiBusy}
+                onClick={handleSendTemplateViaApi}
+                className="btn !min-h-[40px] bg-leaf !px-4 !py-2 !text-xs text-cream disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" />
+                {apiBusy
+                  ? 'Sending Template…'
+                  : `Send Template via API (${targetList.length})`}
+              </button>
+            ) : (
+              <span className="text-xs font-semibold text-brown">
+                Connect live Supabase/Vercel Preview to send Meta templates via API.
+              </span>
+            )
+          ) : (
+            <>
+              {isLiveBackend && (
+                <button
+                  type="button"
+                  disabled={!targetList.length || !draft.trim() || apiBusy}
+                  onClick={handleSendTextViaApi}
+                  className="btn !min-h-[40px] bg-leaf !px-4 !py-2 !text-xs text-cream disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {apiBusy
+                    ? 'Sending…'
+                    : mode === 'single'
+                      ? 'Send via API (24h Window)'
+                      : `Send via API (${activeWindowTargetCount} in 24h)`}
+                </button>
+              )}
 
-          {mode === 'single' && singleNormalized && draft.trim() && (
-            <a
-              href={buildMarketingWhatsAppUrl(singleNormalized, renderCustomMessage(draft, targetList[0]))}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-ghost !min-h-[40px] !px-4 !py-2 !text-xs !text-leaf"
-            >
-              <MessageCircle className="h-3.5 w-3.5" /> Open in WhatsApp (₹0)
-            </a>
-          )}
+              {mode === 'single' && singleNormalized && draft.trim() && (
+                <a
+                  href={buildMarketingWhatsAppUrl(
+                    singleNormalized,
+                    renderCustomMessage(draft, targetList[0])
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-ghost !min-h-[40px] !px-4 !py-2 !text-xs !text-leaf"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" /> Open in WhatsApp (₹0)
+                </a>
+              )}
 
-          {mode === 'single' && isLiveBackend && (
-            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-brown">
-              <input
-                type="checkbox"
-                checked={allowUnrecordedSingle}
-                onChange={(e) => setAllowUnrecordedSingle(e.target.checked)}
-                className="h-3.5 w-3.5 accent-red"
-              />
-              Try single API send even if 24h window isn’t logged yet
-            </label>
+              {mode === 'single' && isLiveBackend && (
+                <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-brown">
+                  <input
+                    type="checkbox"
+                    checked={allowUnrecordedSingle}
+                    onChange={(e) => setAllowUnrecordedSingle(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-red"
+                  />
+                  Try single API send even if 24h window isn’t logged yet
+                </label>
+              )}
+            </>
           )}
         </div>
 
-        {mode === 'group' && selectedGroupGuests.length > 0 && (
+        {composeType === 'text' && mode === 'group' && selectedGroupGuests.length > 0 && (
           <div className="flex items-center gap-2 text-xs font-bold text-brown">
             <span>
               WA App Queue: {selectedGroupGuests.filter((g) => waOpened.has(g.mobile)).length} / {selectedGroupGuests.length} opened
@@ -572,8 +883,8 @@ export function CounterWhatsAppComposer({
         </div>
       )}
 
-      {/* Group Free wa.me Queue */}
-      {mode === 'group' && selectedGroupGuests.length > 0 && draft.trim() && (
+      {/* Group Free wa.me Queue (Custom Text mode) */}
+      {composeType === 'text' && mode === 'group' && selectedGroupGuests.length > 0 && draft.trim() && (
         <div className="space-y-1.5 rounded-2xl border border-line bg-cream/40 p-3">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-brown">
             Free ₹0 WA App Send Queue (works for all guests, no template needed)

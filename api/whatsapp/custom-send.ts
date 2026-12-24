@@ -14,9 +14,14 @@ import {
   hashCanonicalMobile,
   istDayStartIso,
   maskMobileLast4,
+  sanitizeTemplateParam,
   toE164IndianMobile,
 } from '../_lib/whatsappCore.js';
-import type { StoreWhatsAppSettings, WhatsAppProviderAdapter } from '../_lib/whatsappTypes.js';
+import type {
+  MetaTemplatePayload,
+  StoreWhatsAppSettings,
+  WhatsAppProviderAdapter,
+} from '../_lib/whatsappTypes.js';
 
 type Req = {
   method?: string;
@@ -81,6 +86,9 @@ export interface CustomSendRecipientResult {
 
 const MAX_RECIPIENTS = 25;
 const MAX_MESSAGE_LEN = 1000;
+const MAX_TEMPLATE_PARAMS = 10;
+const TEMPLATE_NAME_RE = /^[a-z0-9_]{1,128}$/;
+const LANGUAGE_CODE_RE = /^[a-z]{2}(?:_[A-Z]{2})?$/;
 
 function readHeader(req: Req, name: string): string {
   const lower = name.toLowerCase();
@@ -331,9 +339,37 @@ export function createCustomSendHandler(
       });
     }
 
+    const isTemplateMode = body.mode === 'template';
+    let templateName = '';
+    let languageCode = 'en';
+    if (isTemplateMode) {
+      templateName = typeof body.templateName === 'string' ? body.templateName.trim() : '';
+      if (!TEMPLATE_NAME_RE.test(templateName)) {
+        return res.status(400).json({
+          error: {
+            code: 'invalid_template_name',
+            message: 'Template name must use lowercase letters, numbers, and underscores only.',
+          },
+        });
+      }
+      languageCode =
+        typeof body.languageCode === 'string' && body.languageCode.trim()
+          ? body.languageCode.trim()
+          : 'en';
+      if (!LANGUAGE_CODE_RE.test(languageCode)) {
+        return res.status(400).json({
+          error: {
+            code: 'invalid_language_code',
+            message: 'Language code must look like "en", "en_US", or "hi".',
+          },
+        });
+      }
+    }
+
     const { staff } = authResult;
     const isSingle = body.recipients.length === 1;
-    const allowUnrecordedSingleTest = isSingle && body.allowUnrecordedSingleTest === true;
+    const allowUnrecordedSingleTest =
+      !isTemplateMode && isSingle && body.allowUnrecordedSingleTest === true;
     const now = new Date();
     const settings = await deps.getStoreSettings(staff.storeId);
     const cap = Number(settings?.whatsapp_daily_cap) || 0;
@@ -352,6 +388,9 @@ export function createCustomSendHandler(
       const item = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
       const rawMobile = typeof item.mobile === 'string' ? item.mobile : '';
       const rawMessage = typeof item.message === 'string' ? item.message.trim() : '';
+      const rawParams = Array.isArray(item.params)
+        ? item.params.slice(0, MAX_TEMPLATE_PARAMS).map((p) => String(p ?? ''))
+        : [];
       const last4 = maskMobileLast4(rawMobile);
       const e164 = toE164IndianMobile(rawMobile);
       const mobileHash = hashCanonicalMobile(rawMobile);
@@ -369,7 +408,7 @@ export function createCustomSendHandler(
       }
       seenHashes.add(mobileHash);
 
-      if (!rawMessage || rawMessage.length > MAX_MESSAGE_LEN) {
+      if (!isTemplateMode && (!rawMessage || rawMessage.length > MAX_MESSAGE_LEN)) {
         results.push({ mobileLast4: last4, status: 'skipped', reason: 'invalid_message' });
         skipped++;
         continue;
@@ -382,16 +421,19 @@ export function createCustomSendHandler(
         continue;
       }
 
-      const winStatus = await deps.hasActive24hWindow(staff.storeId, mobileHash, now);
-      if (!isSingle && winStatus !== true) {
-        results.push({ mobileLast4: last4, status: 'skipped', reason: 'no_active_24h_window' });
-        skipped++;
-        continue;
-      }
-      if (isSingle && winStatus === false && !allowUnrecordedSingleTest) {
-        results.push({ mobileLast4: last4, status: 'skipped', reason: 'no_active_24h_window' });
-        skipped++;
-        continue;
+      // Pre-approved templates bypass the 24h customer service window check.
+      if (!isTemplateMode) {
+        const winStatus = await deps.hasActive24hWindow(staff.storeId, mobileHash, now);
+        if (!isSingle && winStatus !== true) {
+          results.push({ mobileLast4: last4, status: 'skipped', reason: 'no_active_24h_window' });
+          skipped++;
+          continue;
+        }
+        if (isSingle && winStatus === false && !allowUnrecordedSingleTest) {
+          results.push({ mobileLast4: last4, status: 'skipped', reason: 'no_active_24h_window' });
+          skipped++;
+          continue;
+        }
       }
 
       if (cap > 0 && initialSentToday + batchAttempted >= cap) {
@@ -400,13 +442,39 @@ export function createCustomSendHandler(
         continue;
       }
 
-      const sendRes = adapter.sendText
-        ? await adapter.sendText(e164, rawMessage)
-        : {
-            kind: 'permanent_failure' as const,
-            errorCode: 'TEXT_NOT_SUPPORTED',
-            errorSummary: 'Configured adapter does not support free-form text.',
-          };
+      let messageChars = Math.max(1, rawMessage.length);
+      let sendRes;
+      if (isTemplateMode) {
+        messageChars = Math.max(1, templateName.length);
+        const templatePayload: MetaTemplatePayload =
+          rawParams.length === 0
+            ? {
+                name: templateName,
+                language: { code: languageCode },
+              }
+            : {
+                name: templateName,
+                language: { code: languageCode },
+                components: [
+                  {
+                    type: 'body',
+                    parameters: rawParams.map((p) => ({
+                      type: 'text',
+                      text: sanitizeTemplateParam(p, 80) || '-',
+                    })),
+                  },
+                ],
+              };
+        sendRes = await adapter.sendTemplate(e164, templatePayload);
+      } else {
+        sendRes = adapter.sendText
+          ? await adapter.sendText(e164, rawMessage)
+          : {
+              kind: 'permanent_failure' as const,
+              errorCode: 'TEXT_NOT_SUPPORTED',
+              errorSummary: 'Configured adapter does not support free-form text.',
+            };
+      }
 
       if (sendRes.kind === 'sent') {
         batchAttempted++;
@@ -417,7 +485,7 @@ export function createCustomSendHandler(
             sentBy: staff.userId,
             mobileHash,
             mobileLast4: last4,
-            messageChars: rawMessage.length,
+            messageChars,
             status: 'sent',
             providerMessageId: sendRes.providerMessageId,
           });
@@ -441,7 +509,7 @@ export function createCustomSendHandler(
             sentBy: staff.userId,
             mobileHash,
             mobileLast4: last4,
-            messageChars: rawMessage.length,
+            messageChars,
             status: 'ambiguous',
             errorCode: sendRes.errorCode,
             errorSummary: sendRes.errorSummary,
@@ -465,7 +533,7 @@ export function createCustomSendHandler(
           sentBy: staff.userId,
           mobileHash,
           mobileLast4: last4,
-          messageChars: rawMessage.length,
+          messageChars,
           status: 'failed',
           errorCode: sendRes.errorCode,
           errorSummary: sendRes.errorSummary,

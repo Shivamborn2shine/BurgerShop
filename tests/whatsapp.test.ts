@@ -1884,6 +1884,106 @@ describe('POST /api/whatsapp/custom-send (single + group 24h custom text)', () =
     expect(sql).toContain('private.is_staff_for_store(store_id)');
     expect(sql).not.toContain('message_body');
   });
+
+  it('supports mode=template for pre-approved templates (hello_world 0-param and parameterized) without requiring 24h window', async () => {
+    enableEnv();
+    const optedOutHash = hashCanonicalMobile('9876543211');
+    const sendTemplate = vi.fn(async () => ({ kind: 'sent' as const, providerMessageId: 'wamid.TPL_OK' }));
+    const sendText = vi.fn(async () => ({ kind: 'sent' as const, providerMessageId: 'wamid.UNUSED' }));
+
+    const handler = createCustomSendHandler(() =>
+      makeDeps({
+        getStoreSettings: async () => makeSettings({ whatsapp_daily_cap: 2 }),
+        isOptedOut: async (_storeId, h) => h === optedOutHash,
+        // Even with NO open 24h window, approved templates MUST send!
+        hasActive24hWindow: async () => false,
+        createAdapter: () => ({ providerName: 'mock', sendTemplate, sendText }),
+      })
+    );
+
+    const badName = makeMockRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer jwt' },
+        body: { mode: 'template', templateName: 'BAD NAME!', recipients: [{ mobile: '9876543210' }] },
+      },
+      badName.res
+    );
+    expect(badName.statusCode).toBe(400);
+
+    const badLang = makeMockRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer jwt' },
+        body: { mode: 'template', templateName: 'hello_world', languageCode: 'english', recipients: [{ mobile: '9876543210' }] },
+      },
+      badLang.res
+    );
+    expect(badLang.statusCode).toBe(400);
+
+    // 0-param hello_world omits components and skips STOP opt-outs
+    const rHello = makeMockRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer jwt' },
+        body: {
+          mode: 'template',
+          templateName: 'hello_world',
+          languageCode: 'en_US',
+          recipients: [{ mobile: '9876543210' }, { mobile: '9876543211' }],
+        },
+      },
+      rHello.res
+    );
+    expect(rHello.statusCode).toBe(200);
+    expect(sendText).not.toHaveBeenCalled();
+    expect(sendTemplate).toHaveBeenCalledTimes(1);
+    expect(sendTemplate).toHaveBeenCalledWith('919876543210', {
+      name: 'hello_world',
+      language: { code: 'en_US' },
+    });
+    expect((rHello.jsonBody as { summary: { sent: number; skipped: number } }).summary).toEqual({
+      total: 2,
+      sent: 1,
+      skipped: 1,
+      failed: 0,
+      ambiguous: 0,
+    });
+
+    // Parameterized template hh_order_ready sends sanitized body params
+    sendTemplate.mockClear();
+    const rReady = makeMockRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer jwt' },
+        body: {
+          mode: 'template',
+          templateName: 'hh_order_ready',
+          languageCode: 'en',
+          recipients: [{ mobile: '9876543210', params: ['HH-007\n', 'Rs  150'] }],
+        },
+      },
+      rReady.res
+    );
+    expect(rReady.statusCode).toBe(200);
+    expect(sendTemplate).toHaveBeenCalledWith('919876543210', {
+      name: 'hh_order_ready',
+      language: { code: 'en' },
+      components: [
+        {
+          type: 'body',
+          parameters: [
+            { type: 'text', text: 'HH-007' },
+            { type: 'text', text: 'Rs 150' },
+          ],
+        },
+      ],
+    });
+  });
 });
 
 describe('additive SQL migration safety checks', () => {

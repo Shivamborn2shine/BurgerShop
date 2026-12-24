@@ -30,6 +30,7 @@ import {
   validateOrderPayload,
   type CustomWhatsAppSendRecipient,
   type CustomWhatsAppSendResponse,
+  type CustomWhatsAppTemplateRecipient,
   type FeedbackItem,
   type LiveMenuItem,
   type OrderItem,
@@ -798,6 +799,93 @@ export async function sendCustomWhatsAppViaApi(
       ok: false,
       code: 'network_error',
       message: 'Network error while calling custom WhatsApp API.',
+    };
+  }
+}
+
+export async function sendTemplateWhatsAppViaApi(input: {
+  templateName: string;
+  languageCode: string;
+  recipients: CustomWhatsAppTemplateRecipient[];
+}): Promise<CustomWhatsAppSendResponse> {
+  if (!isSupabaseConfigured || !supabase) {
+    return {
+      ok: false,
+      code: 'demo_mode',
+      message: 'Template API sending is unavailable in local Demo Mode.',
+    };
+  }
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData?.session?.access_token ?? '';
+  if (!accessToken) {
+    return {
+      ok: false,
+      code: 'unauthorized',
+      message: 'Please sign in as counter staff first.',
+    };
+  }
+
+  try {
+    const res = await fetch('/api/whatsapp/custom-send', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        mode: 'template',
+        templateName: input.templateName.trim(),
+        languageCode: input.languageCode.trim() || 'en',
+        recipients: input.recipients,
+      }),
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {
+        ok: false,
+        code: 'endpoint_unavailable',
+        message: 'WhatsApp API endpoint is not running here (use deployed Vercel Preview/Production).',
+      };
+    }
+
+    const body = (await res.json().catch(() => ({}))) as {
+      status?: string;
+      summary?: {
+        total: number;
+        sent: number;
+        skipped: number;
+        failed: number;
+        ambiguous: number;
+      };
+      results?: {
+        mobileLast4: string;
+        status: 'sent' | 'skipped' | 'failed' | 'ambiguous';
+        reason?: string;
+        errorCode?: string;
+        errorSummary?: string;
+        providerMessageId?: string;
+      }[];
+      error?: { code?: string; message?: string };
+    };
+
+    if (res.ok && body.status === 'ok' && body.summary && Array.isArray(body.results)) {
+      return {
+        ok: true,
+        summary: body.summary,
+        results: body.results,
+      };
+    }
+
+    return {
+      ok: false,
+      code: body.error?.code || 'send_failed',
+      message: body.error?.message || 'Could not send WhatsApp template right now.',
+    };
+  } catch {
+    return {
+      ok: false,
+      code: 'network_error',
+      message: 'Network error while calling WhatsApp template API.',
     };
   }
 }
