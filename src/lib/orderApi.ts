@@ -187,7 +187,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<OrderRecord> {
     throw new OrderApiError('invalid_input', validation.message);
   }
   const d = validation.data;
-  const { data, error } = await supabase.rpc('place_order', {
+  const baseRpcArgs = {
     p_idempotency_key: d.idempotencyKey,
     p_customer_name: d.customerName,
     p_mobile: d.mobile,
@@ -198,7 +198,20 @@ export async function placeOrder(input: PlaceOrderInput): Promise<OrderRecord> {
     p_ip_hash: getDeviceKey(),
     p_claim_perk: d.claimPerk,
     p_marketing_consent: d.marketingConsent,
+  };
+
+  let { data, error } = await supabase.rpc('place_order', {
+    ...baseRpcArgs,
+    p_whatsapp_updates_opt_in: d.whatsappUpdatesOptIn,
   });
+
+  // Backward compatibility with unmigrated databases lacking p_whatsapp_updates_opt_in.
+  if (
+    error &&
+    (error.code === 'PGRST202' || String(error.message || '').includes('Could not find the function'))
+  ) {
+    ({ data, error } = await supabase.rpc('place_order', baseRpcArgs));
+  }
 
   if (error || !data) {
     const mapped = mapRpcErrorMessage(error?.message || '');
@@ -220,7 +233,7 @@ export async function placeCounterOrder(input: PlaceCounterOrderInput): Promise<
     }
   }
 
-  const { data, error } = await supabase.rpc('place_counter_order', {
+  const baseCounterArgs = {
     p_customer_name: input.customerName ?? 'Walk-in',
     p_mobile: input.mobile ?? '',
     p_order_type: input.orderType,
@@ -229,7 +242,20 @@ export async function placeCounterOrder(input: PlaceCounterOrderInput): Promise<
     p_items: input.items.map((it) => ({ menu_item_id: it.menuItemId, qty: it.qty })),
     p_payment_method: input.paymentMethod ?? 'pending',
     p_payment_reference: input.paymentReference ?? '',
+  };
+
+  let { data, error } = await supabase.rpc('place_counter_order', {
+    ...baseCounterArgs,
+    p_whatsapp_updates_opt_in: input.whatsappUpdatesOptIn === true,
   });
+
+  // Backward compatibility with unmigrated databases lacking p_whatsapp_updates_opt_in.
+  if (
+    error &&
+    (error.code === 'PGRST202' || String(error.message || '').includes('Could not find the function'))
+  ) {
+    ({ data, error } = await supabase.rpc('place_counter_order', baseCounterArgs));
+  }
 
   if (error || !data) throw new OrderApiError('counter_order_failed', error?.message ?? 'Could not create order.');
   return data as OrderRecord;

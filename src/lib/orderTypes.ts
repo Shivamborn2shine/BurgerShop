@@ -9,6 +9,16 @@ export type PaymentStatus = 'unpaid' | 'paid';
 export type PaymentMethod = 'pending' | 'cash' | 'upi';
 export type OrderType = 'dine_in' | 'takeaway';
 export type OrderSource = 'qr' | 'counter';
+export type WhatsAppOrderEvent = OrderStatus;
+export type WhatsAppEventToggles = Record<WhatsAppOrderEvent, boolean>;
+
+export const DEFAULT_WHATSAPP_EVENTS: WhatsAppEventToggles = {
+  received: false,
+  preparing: false,
+  ready: false,
+  completed: false,
+  cancelled: false,
+};
 
 export interface OrderItem {
   id?: string;
@@ -39,6 +49,7 @@ export interface OrderRecord {
   payment_reference: string;
   order_source: OrderSource;
   marketing_consent: boolean;
+  whatsapp_updates_opt_in?: boolean;
   review_code?: string;
   review_submitted_at?: string | null;
   review_verified?: boolean;
@@ -68,6 +79,7 @@ export interface PlaceOrderInput {
   items: PlaceOrderItemInput[];
   claimPerk?: boolean;
   marketingConsent?: boolean;
+  whatsappUpdatesOptIn?: boolean;
 }
 
 export interface PlaceCounterOrderInput {
@@ -79,6 +91,7 @@ export interface PlaceCounterOrderInput {
   items: PlaceOrderItemInput[];
   paymentMethod?: PaymentMethod;
   paymentReference?: string;
+  whatsappUpdatesOptIn?: boolean;
 }
 
 export interface RecentOrderRef {
@@ -100,6 +113,9 @@ export interface StoreSettings {
   perk_min_order_paise: number;
   perk_headline: string;
   opening_hours: string;
+  whatsapp_auto_enabled?: boolean;
+  whatsapp_events?: WhatsAppEventToggles;
+  whatsapp_daily_cap?: number;
   updated_at?: string;
 }
 
@@ -112,6 +128,9 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   perk_min_order_paise: 8000, // min ₹80
   perk_headline: 'Good food deserves loud love — claim ₹10 off & share your honest bite while we cook!',
   opening_hours: '',
+  whatsapp_auto_enabled: false,
+  whatsapp_events: { ...DEFAULT_WHATSAPP_EVENTS },
+  whatsapp_daily_cap: 0,
 };
 
 /** 5 curated catchy headlines the owner can switch between in /counter. */
@@ -223,6 +242,7 @@ export type ValidationResult =
         note: string;
         claimPerk: boolean;
         marketingConsent: boolean;
+        whatsappUpdatesOptIn: boolean;
         items: { menu_item_id: string; qty: number }[];
       };
     }
@@ -259,6 +279,8 @@ export function validateOrderPayload(input: unknown): ValidationResult {
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 250) : '';
   const claimPerk = Boolean(b.claimPerk);
   const marketingConsent = Boolean(b.marketingConsent);
+  // Explicit separate transactional opt-in; NEVER derive from marketingConsent.
+  const whatsappUpdatesOptIn = b.whatsappUpdatesOptIn === true;
 
   if (!Array.isArray(b.items) || b.items.length === 0) {
     return { ok: false, field: 'items', message: 'Your tray is empty.' };
@@ -300,6 +322,7 @@ export function validateOrderPayload(input: unknown): ValidationResult {
       note,
       claimPerk,
       marketingConsent,
+      whatsappUpdatesOptIn,
       items: Array.from(merged.entries()).map(([menu_item_id, qty]) => ({ menu_item_id, qty })),
     },
   };

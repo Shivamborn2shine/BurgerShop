@@ -472,4 +472,71 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
     expect(verified?.discount_paise).toBe(1000);
     expect(verified?.total_paise).toBe(9000);
   });
+
+  it('keeps transactional whatsappUpdatesOptIn unchecked by default and decoupled from marketingConsent', () => {
+    const validatedMarketingOnly = validateOrderPayload({
+      idempotencyKey: UUID_1,
+      customerName: 'Asha',
+      mobile: '9876543210',
+      orderType: 'dine_in',
+      marketingConsent: true,
+      items: [{ menuItemId: 'm1-5', qty: 1 }],
+    });
+    expect(validatedMarketingOnly.ok).toBe(true);
+    if (validatedMarketingOnly.ok) {
+      expect(validatedMarketingOnly.data.marketingConsent).toBe(true);
+      expect(validatedMarketingOnly.data.whatsappUpdatesOptIn).toBe(false);
+    }
+
+    const qrOrder = demoPlaceOrder(
+      {
+        idempotencyKey: UUID_2,
+        customerName: 'Asha',
+        mobile: '9876543210',
+        orderType: 'takeaway',
+        marketingConsent: true,
+        items: [{ menuItemId: 'p1-r', qty: 1 }],
+      },
+      baseTime
+    );
+    expect(qrOrder.marketing_consent).toBe(true);
+    expect(qrOrder.whatsapp_updates_opt_in).toBe(false);
+
+    const qrOptedIn = demoPlaceOrder(
+      {
+        idempotencyKey: UUID_3,
+        customerName: 'Ravi',
+        mobile: '9876543211',
+        orderType: 'takeaway',
+        marketingConsent: false,
+        whatsappUpdatesOptIn: true,
+        items: [{ menuItemId: 'p1-r', qty: 1 }],
+      },
+      new Date(baseTime.getTime() + 35_000)
+    );
+    expect(qrOptedIn.marketing_consent).toBe(false);
+    expect(qrOptedIn.whatsapp_updates_opt_in).toBe(true);
+
+    const walkInBlank = demoPlaceCounterOrder(
+      {
+        orderType: 'takeaway',
+        mobile: '',
+        whatsappUpdatesOptIn: true,
+        items: [{ menuItemId: 'p1-r', qty: 1 }],
+      },
+      baseTime
+    );
+    expect(walkInBlank.whatsapp_updates_opt_in).toBe(false);
+
+    const walkInWithMobile = demoPlaceCounterOrder(
+      {
+        orderType: 'takeaway',
+        mobile: '9876543212',
+        whatsappUpdatesOptIn: true,
+        items: [{ menuItemId: 'p1-r', qty: 1 }],
+      },
+      baseTime
+    );
+    expect(walkInWithMobile.whatsapp_updates_opt_in).toBe(true);
+  });
 });

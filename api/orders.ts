@@ -53,6 +53,8 @@ function validatePayload(input: unknown) {
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 250) : '';
   const claimPerk = Boolean(b.claimPerk);
   const marketingConsent = Boolean(b.marketingConsent);
+  // Explicit separate transactional opt-in; NEVER derive from marketingConsent.
+  const whatsappUpdatesOptIn = b.whatsappUpdatesOptIn === true;
 
   if (!Array.isArray(b.items) || b.items.length === 0) {
     return { ok: false as const, field: 'items', message: 'Your tray is empty.' };
@@ -95,6 +97,7 @@ function validatePayload(input: unknown) {
       note,
       claimPerk,
       marketingConsent,
+      whatsappUpdatesOptIn,
       items: Array.from(merged.entries()).map(([menu_item_id, qty]) => ({ menu_item_id, qty })),
     },
   };
@@ -195,7 +198,7 @@ export default async function handler(req: Req, res: Res) {
   const d = validation.data;
   const ipHash = hashClientIp(req);
 
-  const { data, error } = await supabase.rpc('place_order', {
+  const baseRpcArgs = {
     p_idempotency_key: d.idempotencyKey,
     p_customer_name: d.customerName,
     p_mobile: d.mobile,
@@ -206,7 +209,20 @@ export default async function handler(req: Req, res: Res) {
     p_ip_hash: ipHash,
     p_claim_perk: d.claimPerk,
     p_marketing_consent: d.marketingConsent,
+  };
+
+  let { data, error } = await supabase.rpc('place_order', {
+    ...baseRpcArgs,
+    p_whatsapp_updates_opt_in: d.whatsappUpdatesOptIn,
   });
+
+  // Backward compatibility with unmigrated databases lacking p_whatsapp_updates_opt_in.
+  if (
+    error &&
+    (error.code === 'PGRST202' || String(error.message || '').includes('Could not find the function'))
+  ) {
+    ({ data, error } = await supabase.rpc('place_order', baseRpcArgs));
+  }
 
   if (error) {
     const mapped = mapRpcError(error.message || '');

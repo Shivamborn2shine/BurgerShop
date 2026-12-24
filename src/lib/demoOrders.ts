@@ -5,6 +5,7 @@
 import { categories, dishes } from '../data/menu';
 import {
   DEFAULT_STORE_SETTINGS,
+  DEFAULT_WHATSAPP_EVENTS,
   MAX_ACTIVE_PER_MOBILE,
   ORDER_EXPIRE_MINUTES,
   RATE_LIMIT_SECONDS,
@@ -121,6 +122,7 @@ function hydrateOrder(raw: Partial<StoredOrder>): StoredOrder {
     payment_reference: raw.payment_reference ?? '',
     order_source: raw.order_source ?? 'qr',
     marketing_consent: Boolean(raw.marketing_consent),
+    whatsapp_updates_opt_in: Boolean(raw.whatsapp_updates_opt_in),
     review_code: raw.review_code ?? '',
     review_submitted_at: raw.review_submitted_at ?? null,
     review_verified: Boolean(raw.review_verified),
@@ -192,12 +194,23 @@ export function demoGetSettings(): StoreSettings {
   try {
     const raw = readRaw(SETTINGS_KEY);
     if (raw) {
-      return { ...DEFAULT_STORE_SETTINGS, ...(JSON.parse(raw) as Partial<StoreSettings>) };
+      const parsed = JSON.parse(raw) as Partial<StoreSettings>;
+      return {
+        ...DEFAULT_STORE_SETTINGS,
+        ...parsed,
+        whatsapp_events: {
+          ...DEFAULT_WHATSAPP_EVENTS,
+          ...(parsed.whatsapp_events ?? {}),
+        },
+      };
     }
   } catch {
     // ignore
   }
-  return { ...DEFAULT_STORE_SETTINGS };
+  return {
+    ...DEFAULT_STORE_SETTINGS,
+    whatsapp_events: { ...DEFAULT_WHATSAPP_EVENTS },
+  };
 }
 
 export function demoUpdateSettings(patch: Partial<StoreSettings>): StoreSettings {
@@ -335,6 +348,7 @@ export function demoPlaceOrder(input: PlaceOrderInput, now: Date = new Date()): 
     payment_reference: '',
     order_source: 'qr',
     marketing_consent: d.marketingConsent,
+    whatsapp_updates_opt_in: Boolean(d.whatsappUpdatesOptIn),
     review_code: '',
     review_submitted_at: null,
     review_verified: false,
@@ -411,6 +425,7 @@ export function demoPlaceCounterOrder(input: PlaceCounterOrderInput, now: Date =
     payment_reference: (input.paymentReference ?? '').trim().slice(0, 60),
     order_source: 'counter',
     marketing_consent: false,
+    whatsapp_updates_opt_in: Boolean(cleanMobile && input.whatsappUpdatesOptIn === true),
     review_code: '',
     review_submitted_at: null,
     review_verified: false,

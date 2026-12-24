@@ -78,6 +78,7 @@ export default function Tray() {
   const [manualTableNo, setManualTableNo] = useState('');
   const [note, setNote] = useState('');
   const [marketingConsent, setMarketingConsent] = useState(true);
+  const [whatsappUpdatesOptIn, setWhatsappUpdatesOptIn] = useState(false);
   const [boostOpen, setBoostOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -156,6 +157,7 @@ export default function Tray() {
         note: note.trim(),
         claimPerk: false,
         marketingConsent,
+        whatsappUpdatesOptIn,
         items: entries.map(([menuItemId, qty]) => ({ menuItemId, qty })),
       });
       saveProfile(cleanName, cleanMobile);
@@ -522,6 +524,17 @@ export default function Tray() {
                 className="w-full resize-none rounded-2xl border border-line bg-cream/60 px-4 py-2.5 text-[15px] outline-none focus:border-red"
               />
             </div>
+
+            {/* Separate unchecked transactional order-status WhatsApp opt-in */}
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-line/70 bg-paper px-3.5 py-2.5 text-xs font-semibold text-char">
+              <input
+                type="checkbox"
+                checked={whatsappUpdatesOptIn}
+                onChange={(e) => setWhatsappUpdatesOptIn(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-red"
+              />
+              <span>{t('ord_wa_status_optin')}</span>
+            </label>
 
             {/* WhatsApp offers opt-in */}
             <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl bg-cream/70 px-3.5 py-2.5 text-xs font-semibold text-brown">

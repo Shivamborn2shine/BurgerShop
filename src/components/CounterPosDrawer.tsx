@@ -39,6 +39,7 @@ export function CounterPosDrawer({
   const [tableNo, setTableNo] = useState('T-01');
   const [customerName, setCustomerName] = useState('Walk-in');
   const [mobile, setMobile] = useState('');
+  const [whatsappUpdatesOptIn, setWhatsappUpdatesOptIn] = useState(false);
   const [matchedGuest, setMatchedGuest] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
@@ -94,6 +95,7 @@ export function CounterPosDrawer({
   const handleMobileChange = (val: string) => {
     setMobile(val);
     const norm = normalizeMobile(val);
+    if (!norm) setWhatsappUpdatesOptIn(false);
     if (norm && customers.length) {
       const hit = customers.find((c) => c.mobile === norm);
       if (hit) {
@@ -122,6 +124,7 @@ export function CounterPosDrawer({
     setErr('');
     setBusy(true);
     try {
+      const hasValidMobile = Boolean(normalizeMobile(mobile));
       const order = await placeCounterOrder({
         customerName: customerName.trim() || 'Walk-in',
         mobile: mobile.trim(),
@@ -129,6 +132,7 @@ export function CounterPosDrawer({
         tableNo: orderType === 'dine_in' ? tableNo : '',
         note: note.trim(),
         paymentMethod,
+        whatsappUpdatesOptIn: hasValidMobile && whatsappUpdatesOptIn,
         items: basketLines.map((l) => ({ menuItemId: l.item.id, qty: l.qty })),
       });
       onCreated(order, printKot, instantServe);
@@ -256,6 +260,17 @@ export function CounterPosDrawer({
                 )}
               </div>
             </div>
+            {Boolean(normalizeMobile(mobile)) && (
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-line/70 bg-cream/60 px-3 py-1.5 text-[11px] font-semibold text-char">
+                <input
+                  type="checkbox"
+                  checked={whatsappUpdatesOptIn}
+                  onChange={(e) => setWhatsappUpdatesOptIn(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-red"
+                />
+                <span>Customer opted in to WhatsApp order status updates</span>
+              </label>
+            )}
           </div>
 
           {/* Search + Category Quick Rail */}
