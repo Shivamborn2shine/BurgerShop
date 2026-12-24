@@ -159,7 +159,7 @@ function createSupabaseStaffSendDeps(env: Record<string, string | undefined>): S
       }
       const { data: staffRow, error: staffErr } = await supabase
         .from('staff_users')
-        .select('user_id, store_id, role')
+        .select('user_id, role')
         .eq('user_id', userData.user.id)
         .maybeSingle();
       if (staffErr || !staffRow) {
@@ -169,7 +169,7 @@ function createSupabaseStaffSendDeps(env: Record<string, string | undefined>): S
         ok: true,
         staff: {
           userId: String(staffRow.user_id),
-          storeId: Number(staffRow.store_id) > 0 ? Number(staffRow.store_id) : 1,
+          storeId: 1,
           role: String(staffRow.role || 'counter'),
         },
       };

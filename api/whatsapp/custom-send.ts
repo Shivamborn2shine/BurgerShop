@@ -158,7 +158,7 @@ function createSupabaseCustomSendDeps(
       if (userErr || !userData?.user?.id) return { ok: false, status: 401 };
       const { data: staffRow, error: staffErr } = await supabase
         .from('staff_users')
-        .select('user_id, store_id, role')
+        .select('user_id, role')
         .eq('user_id', userData.user.id)
         .maybeSingle();
       if (staffErr || !staffRow) return { ok: false, status: 403 };
@@ -166,7 +166,7 @@ function createSupabaseCustomSendDeps(
         ok: true,
         staff: {
           userId: String(staffRow.user_id),
-          storeId: Number(staffRow.store_id) > 0 ? Number(staffRow.store_id) : 1,
+          storeId: 1,
           role: String(staffRow.role || 'counter'),
         },
       };
@@ -189,8 +189,11 @@ function createSupabaseCustomSendDeps(
         .eq('store_id', storeId)
         .eq('mobile_hash', mobileHash)
         .maybeSingle();
-      // Fail closed on lookup error
-      if (error) return true;
+      // Fail closed on lookup error, except when the opt-outs table does not exist yet
+      if (error) {
+        if (isMissingTableError(error)) return false;
+        return true;
+      }
       return Boolean(data);
     },
 
