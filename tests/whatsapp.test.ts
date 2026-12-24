@@ -31,6 +31,7 @@ import webhookHandler, {
   createWebhookHandler,
   processMetaWebhookEvents,
 } from '../api/whatsapp/webhook.js';
+import { createStaffSendHandler, type StaffSendDeps } from '../api/whatsapp/send.js';
 import type {
   CompleteNotificationInput,
   OrderNotificationSnapshot,
@@ -1492,6 +1493,213 @@ describe('HTTP endpoint handlers (dispatch & webhook)', () => {
     expect(sharedStore.rows[0].skip_reason).toBe('opted_out');
     expect(sharedStore.rows[1].status).toBe('sent');
     expect(sharedStore.rows[1].provider_message_id).toBe('wamid.STORE2');
+  });
+});
+
+describe('POST /api/whatsapp/send (staff-authenticated 1-tap Counter send)', () => {
+  const savedEnv = { ...process.env };
+  const ORDER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  beforeEach(() => {
+    delete process.env.WHATSAPP_AUTO_DISPATCH_ENABLED;
+    delete process.env.WHATSAPP_MANUAL_API_SEND_ENABLED;
+    delete process.env.WHATSAPP_DISPATCH_MODE;
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    delete process.env.WHATSAPP_ACCESS_TOKEN;
+    delete process.env.WHATSAPP_META_API_VERSION;
+    delete process.env.WHATSAPP_TEMPLATE_READY;
+    delete process.env.WHATSAPP_TEMPLATE_LANGUAGE;
+  });
+
+  afterEach(() => {
+    for (const k of Object.keys(process.env)) {
+      if (!(k in savedEnv)) delete process.env[k];
+    }
+    Object.assign(process.env, savedEnv);
+  });
+
+  function makeMockDeps(overrides: Partial<StaffSendDeps> = {}): StaffSendDeps {
+    return {
+      authenticateStaff: async () => ({
+        ok: true,
+        staff: { userId: 'staff-1', storeId: 1, role: 'counter' },
+      }),
+      getOrderSnapshot: async () => makeOrder({ id: ORDER_ID, status: 'ready' }),
+      getStoreSettings: async () => makeSettings({ whatsapp_daily_cap: 0 }),
+      isOptedOut: async () => false,
+      getSentTodayCount: async () => 0,
+      prepareAndClaimNotification: async () => ({
+        kind: 'claimed',
+        id: 'notif-1',
+        claimToken: 'claim-1',
+      }),
+      completeNotification: async () => true,
+      createAdapter: () => ({
+        providerName: 'mock',
+        sendTemplate: vi.fn(async () => ({ kind: 'sent' as const, providerMessageId: 'wamid.STAFF_OK' })),
+        sendText: vi.fn(async () => ({ kind: 'sent' as const, providerMessageId: 'wamid.STAFF_TXT' })),
+      }),
+      ...overrides,
+    };
+  }
+
+  function enableManualEnv() {
+    process.env.WHATSAPP_MANUAL_API_SEND_ENABLED = 'true';
+    process.env.WHATSAPP_PHONE_NUMBER_ID = '123456';
+    process.env.WHATSAPP_ACCESS_TOKEN = 'tok';
+    process.env.WHATSAPP_META_API_VERSION = TEST_GRAPH_VERSION;
+  }
+
+  it('enforces method, disabled default, auth, non-staff forbidden, and provider config', async () => {
+    const handler = createStaffSendHandler(() => makeMockDeps());
+
+    const r405 = makeMockRes();
+    await handler({ method: 'GET', headers: {} }, r405.res);
+    expect(r405.statusCode).toBe(405);
+
+    const rDisabled = makeMockRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { orderId: ORDER_ID } }, rDisabled.res);
+    expect(rDisabled.statusCode).toBe(503);
+    expect((rDisabled.jsonBody as { error: { code: string } }).error.code).toBe('whatsapp_send_disabled');
+
+    process.env.WHATSAPP_MANUAL_API_SEND_ENABLED = 'true';
+    const rNoJwt = makeMockRes();
+    await handler({ method: 'POST', headers: {}, body: { orderId: ORDER_ID } }, rNoJwt.res);
+    expect(rNoJwt.statusCode).toBe(401);
+
+    const forbiddenHandler = createStaffSendHandler(() =>
+      makeMockDeps({ authenticateStaff: async () => ({ ok: false, status: 403 }) })
+    );
+    const r403 = makeMockRes();
+    await forbiddenHandler({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { orderId: ORDER_ID } }, r403.res);
+    expect(r403.statusCode).toBe(403);
+
+    const rNoProvider = makeMockRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { orderId: ORDER_ID } }, rNoProvider.res);
+    expect(rNoProvider.statusCode).toBe(503);
+    expect((rNoProvider.jsonBody as { error: { code: string } }).error.code).toBe('provider_not_configured');
+  });
+
+  it('blocks unconsented, opted-out, daily-capped, and ambiguous/in-flight sends, and dedupes already_sent', async () => {
+    enableManualEnv();
+
+    const rNoConsent = makeMockRes();
+    await createStaffSendHandler(() =>
+      makeMockDeps({
+        getOrderSnapshot: async () => makeOrder({ id: ORDER_ID, whatsapp_updates_opt_in: false }),
+      })
+    )({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { orderId: ORDER_ID } }, rNoConsent.res);
+    expect(rNoConsent.statusCode).toBe(409);
+    expect((rNoConsent.jsonBody as { error: { code: string } }).error.code).toBe('no_transactional_consent');
+
+    const rOptOut = makeMockRes();
+    await createStaffSendHandler(() =>
+      makeMockDeps({ isOptedOut: async () => true })
+    )({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { orderId: ORDER_ID } }, rOptOut.res);
+    expect(rOptOut.statusCode).toBe(409);
+    expect((rOptOut.jsonBody as { error: { code: string } }).error.code).toBe('opted_out');
+
+    const rCap = makeMockRes();
+    await createStaffSendHandler(() =>
+      makeMockDeps({
+        getStoreSettings: async () => makeSettings({ whatsapp_daily_cap: 2 }),
+        getSentTodayCount: async () => 2,
+      })
+    )({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { orderId: ORDER_ID } }, rCap.res);
+    expect(rCap.statusCode).toBe(429);
+
+    const rAlready = makeMockRes();
+    await createStaffSendHandler(() =>
+      makeMockDeps({
+        prepareAndClaimNotification: async () => ({
+          kind: 'already_sent',
+          notificationStatus: 'delivered',
+          providerMessageId: 'wamid.OLD',
+        }),
+      })
+    )({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { orderId: ORDER_ID } }, rAlready.res);
+    expect(rAlready.statusCode).toBe(200);
+    expect((rAlready.jsonBody as { status: string }).status).toBe('already_sent');
+
+    const rAmbig = makeMockRes();
+    await createStaffSendHandler(() =>
+      makeMockDeps({
+        prepareAndClaimNotification: async () => ({
+          kind: 'ambiguous_or_in_flight',
+          notificationStatus: 'ambiguous',
+        }),
+      })
+    )({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { orderId: ORDER_ID } }, rAmbig.res);
+    expect(rAmbig.statusCode).toBe(409);
+    expect((rAmbig.jsonBody as { error: { code: string } }).error.code).toBe('ambiguous_or_in_flight');
+  });
+
+  it('sends template (hello_world) and text_24h, and records ambiguous/failure outcomes cleanly', async () => {
+    enableManualEnv();
+    process.env.WHATSAPP_TEMPLATE_READY = 'hello_world';
+    process.env.WHATSAPP_TEMPLATE_LANGUAGE = 'en_US';
+
+    const completeMock = vi.fn(async () => true);
+    const sendTemplate = vi.fn(async () => ({ kind: 'sent' as const, providerMessageId: 'wamid.HELLO_1' }));
+    const sendText = vi.fn(async () => ({ kind: 'sent' as const, providerMessageId: 'wamid.TXT_1' }));
+
+    const rHello = makeMockRes();
+    await createStaffSendHandler(() =>
+      makeMockDeps({
+        completeNotification: completeMock,
+        createAdapter: () => ({ providerName: 'mock', sendTemplate, sendText }),
+      })
+    )({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { orderId: ORDER_ID } }, rHello.res);
+    expect(rHello.statusCode).toBe(200);
+    expect(sendTemplate).toHaveBeenCalledWith('919876543210', {
+      name: 'hello_world',
+      language: { code: 'en_US' },
+    });
+    expect(completeMock).toHaveBeenCalledWith('notif-1', 'claim-1', {
+      status: 'sent',
+      outcomeCertainty: 'definite',
+      templateName: 'hello_world',
+      providerMessageId: 'wamid.HELLO_1',
+    });
+
+    // Switch to text_24h mode
+    process.env.WHATSAPP_DISPATCH_MODE = 'text_24h';
+    const rText = makeMockRes();
+    await createStaffSendHandler(() =>
+      makeMockDeps({
+        createAdapter: () => ({ providerName: 'mock', sendTemplate, sendText }),
+      })
+    )({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { orderId: ORDER_ID } }, rText.res);
+    expect(rText.statusCode).toBe(200);
+    expect(sendText).toHaveBeenCalledTimes(1);
+    expect((rText.jsonBody as { templateName: string }).templateName).toBe('text_24h');
+
+    // Provider error -> 502 with definite failed & nextRetryAt=null
+    const failComplete = vi.fn(async () => true);
+    const rFail = makeMockRes();
+    await createStaffSendHandler(() =>
+      makeMockDeps({
+        completeNotification: failComplete,
+        createAdapter: () => ({
+          providerName: 'mock',
+          sendTemplate,
+          sendText: vi.fn(async () => ({
+            kind: 'permanent_failure' as const,
+            errorCode: '131047',
+            errorSummary: 'Window closed',
+          })),
+        }),
+      })
+    )({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { orderId: ORDER_ID } }, rFail.res);
+    expect(rFail.statusCode).toBe(502);
+    expect(failComplete).toHaveBeenCalledWith('notif-1', 'claim-1', {
+      status: 'failed',
+      outcomeCertainty: 'definite',
+      templateName: 'text_24h',
+      nextRetryAt: null,
+      errorCode: '131047',
+      errorSummary: 'Window closed',
+    });
   });
 });
 

@@ -23,6 +23,7 @@ import {
 } from './demoOrders';
 import {
   DEFAULT_STORE_SETTINGS,
+  DEFAULT_WHATSAPP_EVENTS,
   isActiveStatus,
   istDateString,
   maskMobile,
@@ -33,11 +34,13 @@ import {
   type OrderRecord,
   type OrderSource,
   type OrderStatus,
+  type OrderWhatsAppNotification,
   type PaymentMethod,
   type PaymentStatus,
   type PlaceCounterOrderInput,
   type PlaceOrderInput,
   type RecentOrderRef,
+  type SendOrderWhatsAppResult,
   type StoreSettings,
 } from './orderTypes';
 import { store } from './storage';
@@ -275,35 +278,92 @@ export async function fetchOrderStatus(orderId: string): Promise<OrderRecord | n
   return order;
 }
 
+const SETTINGS_SELECT_BASE =
+  'ordering_enabled, pause_message, whatsapp_number, perk_enabled, perk_discount_paise, perk_min_order_paise, perk_headline, opening_hours, updated_at';
+const SETTINGS_SELECT_WITH_WA =
+  `${SETTINGS_SELECT_BASE}, whatsapp_auto_enabled, whatsapp_events, whatsapp_daily_cap`;
+
+function isMissingColumnOrTableError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  const code = String(err.code || '');
+  const msg = String(err.message || '');
+  return (
+    code === '42703' ||
+    code === '42P01' ||
+    code === 'PGRST204' ||
+    code === 'PGRST205' ||
+    msg.includes('does not exist') ||
+    msg.includes('schema cache')
+  );
+}
+
+function hydrateStoreSettings(raw: Partial<StoreSettings> | null | undefined): StoreSettings {
+  return {
+    ...DEFAULT_STORE_SETTINGS,
+    ...(raw ?? {}),
+    whatsapp_auto_enabled: raw?.whatsapp_auto_enabled === true,
+    whatsapp_events: {
+      ...DEFAULT_WHATSAPP_EVENTS,
+      ...(raw?.whatsapp_events ?? {}),
+    },
+    whatsapp_daily_cap: Math.max(0, Number(raw?.whatsapp_daily_cap) || 0),
+  };
+}
+
 export async function fetchStoreSettings(): Promise<StoreSettings> {
   if (!isSupabaseConfigured || !supabase) {
     return demoGetSettings();
   }
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('store_settings')
-    .select(
-      'ordering_enabled, pause_message, whatsapp_number, perk_enabled, perk_discount_paise, perk_min_order_paise, perk_headline, opening_hours, updated_at'
-    )
+    .select(SETTINGS_SELECT_WITH_WA)
     .eq('id', 1)
     .maybeSingle();
-  if (error || !data) return { ...DEFAULT_STORE_SETTINGS };
-  return { ...DEFAULT_STORE_SETTINGS, ...(data as Partial<StoreSettings>) };
+
+  if (error && isMissingColumnOrTableError(error)) {
+    ({ data, error } = await supabase
+      .from('store_settings')
+      .select(SETTINGS_SELECT_BASE)
+      .eq('id', 1)
+      .maybeSingle());
+  }
+
+  if (error || !data) return hydrateStoreSettings(null);
+  return hydrateStoreSettings(data as Partial<StoreSettings>);
 }
 
 export async function updateStoreSettings(patch: Partial<StoreSettings>): Promise<StoreSettings> {
   if (!isSupabaseConfigured || !supabase) {
     return demoUpdateSettings(patch);
   }
-  const { data, error } = await supabase
+  const hasWaFields =
+    patch.whatsapp_auto_enabled !== undefined ||
+    patch.whatsapp_events !== undefined ||
+    patch.whatsapp_daily_cap !== undefined;
+
+  let { data, error } = await supabase
     .from('store_settings')
     .update({ ...patch, updated_at: new Date().toISOString() })
     .eq('id', 1)
-    .select(
-      'ordering_enabled, pause_message, whatsapp_number, perk_enabled, perk_discount_paise, perk_min_order_paise, perk_headline, opening_hours, updated_at'
-    )
+    .select(SETTINGS_SELECT_WITH_WA)
     .single();
-  if (error || !data) throw new OrderApiError('update_failed', error?.message ?? 'Could not update settings.');
-  return { ...DEFAULT_STORE_SETTINGS, ...(data as Partial<StoreSettings>) };
+
+  if (error && isMissingColumnOrTableError(error) && !hasWaFields) {
+    ({ data, error } = await supabase
+      .from('store_settings')
+      .update({ ...patch, updated_at: new Date().toISOString() })
+      .eq('id', 1)
+      .select(SETTINGS_SELECT_BASE)
+      .single());
+  }
+
+  if (error || !data) {
+    throw new OrderApiError(
+      'update_failed',
+      error?.message ?? 'Could not update settings.'
+    );
+  }
+  return hydrateStoreSettings(data as Partial<StoreSettings>);
 }
 
 export async function fetchLiveMenuItems(): Promise<LiveMenuItem[]> {
@@ -374,6 +434,7 @@ interface RawOrderRow {
   payment_reference?: string;
   order_source?: OrderSource;
   marketing_consent?: boolean;
+  whatsapp_updates_opt_in?: boolean;
   review_code?: string;
   review_submitted_at?: string | null;
   review_verified?: boolean;
@@ -388,8 +449,11 @@ interface RawOrderRow {
   order_items?: OrderItem[];
 }
 
-const ORDER_SELECT =
+const ORDER_SELECT_BASE =
   'id, token_no, order_date, customer_name, mobile, order_type, table_no, note, subtotal_paise, discount_paise, perk_label, total_paise, status, payment_status, payment_method, payment_reference, order_source, marketing_consent, review_code, review_submitted_at, review_verified, cancel_reason, accepted_at, ready_at, completed_at, cancelled_at, expires_at, created_at, updated_at, order_items(id, menu_item_id, name_snapshot, variant_snapshot, unit_price_paise, qty)';
+const ORDER_SELECT_WITH_WA =
+  'id, token_no, order_date, customer_name, mobile, order_type, table_no, note, subtotal_paise, discount_paise, perk_label, total_paise, status, payment_status, payment_method, payment_reference, order_source, marketing_consent, whatsapp_updates_opt_in, review_code, review_submitted_at, review_verified, cancel_reason, accepted_at, ready_at, completed_at, cancelled_at, expires_at, created_at, updated_at, order_items(id, menu_item_id, name_snapshot, variant_snapshot, unit_price_paise, qty)';
+const ORDER_SELECT = ORDER_SELECT_WITH_WA;
 
 function mapStaffRow(row: RawOrderRow): OrderRecord {
   const subtotal = row.subtotal_paise && row.subtotal_paise > 0 ? row.subtotal_paise : row.total_paise;
@@ -413,6 +477,7 @@ function mapStaffRow(row: RawOrderRow): OrderRecord {
     payment_reference: row.payment_reference ?? '',
     order_source: row.order_source ?? 'qr',
     marketing_consent: Boolean(row.marketing_consent),
+    whatsapp_updates_opt_in: Boolean(row.whatsapp_updates_opt_in),
     review_code: row.review_code ?? '',
     review_submitted_at: row.review_submitted_at ?? null,
     review_verified: Boolean(row.review_verified),
@@ -438,11 +503,23 @@ export async function expireStaleOrders(): Promise<number> {
 export async function fetchCounterOrders(): Promise<OrderRecord[]> {
   if (!isSupabaseConfigured || !supabase) return demoListCounterOrders();
   const today = istDateString();
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('orders')
-    .select(ORDER_SELECT)
+    .select(ORDER_SELECT_WITH_WA)
     .or(`order_date.eq.${today},status.in.(received,preparing,ready)`)
     .order('created_at', { ascending: false });
+
+  if (error && isMissingColumnOrTableError(error)) {
+    const fallback = await supabase
+      .from('orders')
+      .select(ORDER_SELECT_BASE)
+      .or(`order_date.eq.${today},status.in.(received,preparing,ready)`)
+      .order('created_at', { ascending: false });
+    if (fallback.error || !fallback.data) {
+      throw new OrderApiError('fetch_failed', fallback.error?.message ?? 'Failed to load orders.');
+    }
+    return (fallback.data as unknown as RawOrderRow[]).map(mapStaffRow);
+  }
 
   if (error || !data) throw new OrderApiError('fetch_failed', error?.message ?? 'Failed to load orders.');
   return (data as unknown as RawOrderRow[]).map(mapStaffRow);
@@ -450,10 +527,16 @@ export async function fetchCounterOrders(): Promise<OrderRecord[]> {
 
 export async function fetchOrdersByDateRange(fromDate?: string, toDate?: string): Promise<OrderRecord[]> {
   if (!isSupabaseConfigured || !supabase) return demoListAllOrders(fromDate, toDate);
-  let q = supabase.from('orders').select(ORDER_SELECT).order('created_at', { ascending: false }).limit(2000);
-  if (fromDate) q = q.gte('order_date', fromDate);
-  if (toDate) q = q.lte('order_date', toDate);
-  const { data, error } = await q;
+  const runQuery = (selectCols: string) => {
+    let q = supabase!.from('orders').select(selectCols).order('created_at', { ascending: false }).limit(2000);
+    if (fromDate) q = q.gte('order_date', fromDate);
+    if (toDate) q = q.lte('order_date', toDate);
+    return q;
+  };
+  let { data, error } = await runQuery(ORDER_SELECT_WITH_WA);
+  if (error && isMissingColumnOrTableError(error)) {
+    ({ data, error } = await runQuery(ORDER_SELECT_BASE));
+  }
   if (error || !data) throw new OrderApiError('fetch_failed', error?.message ?? 'Failed to load orders.');
   return (data as unknown as RawOrderRow[]).map(mapStaffRow);
 }
@@ -541,9 +624,134 @@ export async function updateCounterOrder(
     .select(ORDER_SELECT)
     .single();
 
+  if (error && isMissingColumnOrTableError(error)) {
+    const fallback = await supabase
+      .from('orders')
+      .update(payload)
+      .eq('id', orderId)
+      .select(ORDER_SELECT_BASE)
+      .single();
+    if (fallback.error || !fallback.data) {
+      throw new OrderApiError('update_failed', fallback.error?.message ?? 'Could not update order.');
+    }
+    void broadcastOrderUpdate(orderId);
+    return mapStaffRow(fallback.data as unknown as RawOrderRow);
+  }
+
   if (error || !data) throw new OrderApiError('update_failed', error?.message ?? 'Could not update order.');
   void broadcastOrderUpdate(orderId);
   return mapStaffRow(data as unknown as RawOrderRow);
+}
+
+// ── WhatsApp Order-Status Notifications (Counter Background API) ──
+export async function fetchOrderWhatsAppNotifications(
+  orderIds: string[]
+): Promise<Record<string, OrderWhatsAppNotification[]>> {
+  if (!isSupabaseConfigured || !supabase || !orderIds.length) return {};
+  const { data, error } = await supabase
+    .from('whatsapp_notifications')
+    .select(
+      'id, order_id, event_type, status, outcome_certainty, template_name, skip_reason, error_code, sent_at, delivered_at, read_at, updated_at'
+    )
+    .in('order_id', orderIds)
+    .order('updated_at', { ascending: false });
+
+  if (error || !data) return {};
+  const grouped: Record<string, OrderWhatsAppNotification[]> = {};
+  for (const row of data as OrderWhatsAppNotification[]) {
+    if (!grouped[row.order_id]) grouped[row.order_id] = [];
+    grouped[row.order_id].push(row);
+  }
+  return grouped;
+}
+
+export async function sendOrderWhatsAppViaApi(
+  orderId: string,
+  eventType?: OrderStatus
+): Promise<SendOrderWhatsAppResult> {
+  if (!isSupabaseConfigured || !supabase) {
+    return {
+      ok: false,
+      code: 'demo_mode',
+      message: 'WhatsApp API is unavailable in local Demo Mode. Use the WA button instead.',
+    };
+  }
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData?.session?.access_token ?? '';
+  if (!accessToken) {
+    return {
+      ok: false,
+      code: 'unauthorized',
+      message: 'Please sign in as counter staff first.',
+    };
+  }
+
+  try {
+    const res = await fetch('/api/whatsapp/send', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ orderId, eventType }),
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {
+        ok: false,
+        code: 'endpoint_unavailable',
+        message: 'WhatsApp API endpoint is not running here (use deployed Vercel Preview/Production).',
+      };
+    }
+
+    const body = (await res.json().catch(() => ({}))) as {
+      status?: string;
+      eventType?: OrderStatus;
+      notificationStatus?: OrderWhatsAppNotification['status'];
+      error?: { code?: string; message?: string };
+    };
+
+    if (res.ok && body.status) {
+      if (body.status === 'already_sent') {
+        return {
+          ok: true,
+          status: 'already_sent',
+          eventType: body.eventType ?? eventType ?? 'ready',
+          notificationStatus: body.notificationStatus ?? 'sent',
+          message: 'WhatsApp update was already sent for this status.',
+        };
+      }
+      if (body.status === 'ambiguous') {
+        return {
+          ok: true,
+          status: 'ambiguous',
+          eventType: body.eventType ?? eventType ?? 'ready',
+          notificationStatus: 'ambiguous',
+          message: 'WhatsApp send status is unconfirmed — check before retrying.',
+        };
+      }
+      return {
+        ok: true,
+        status: 'sent',
+        eventType: body.eventType ?? eventType ?? 'ready',
+        notificationStatus: 'sent',
+        message: 'WhatsApp update sent!',
+      };
+    }
+
+    return {
+      ok: false,
+      code: body.error?.code || 'send_failed',
+      message: body.error?.message || 'Could not send WhatsApp update right now.',
+    };
+  } catch {
+    return {
+      ok: false,
+      code: 'network_error',
+      message: 'Network error while sending WhatsApp update.',
+    };
+  }
 }
 
 // ── Private Feedback API ──

@@ -24,6 +24,7 @@ import {
   QrCode,
   RefreshCw,
   Search,
+  Send,
   Smartphone,
   Sparkles,
   Trash2,
@@ -40,7 +41,9 @@ import {
   fetchFeedbackItems,
   fetchLiveMenuItems,
   fetchOrdersByDateRange,
+  fetchOrderWhatsAppNotifications,
   fetchStoreSettings,
+  sendOrderWhatsAppViaApi,
   toggleFeedbackResolved,
   toggleMenuItemAvailability,
   updateCounterOrder,
@@ -56,6 +59,7 @@ import {
   buildReviewInviteWhatsAppUrl,
   CANCEL_REASONS,
   DEFAULT_STORE_SETTINGS,
+  DEFAULT_WHATSAPP_EVENTS,
   formatElapsed,
   formatTimeIST,
   formatToken,
@@ -71,6 +75,7 @@ import {
   type LiveMenuItem,
   type OrderRecord,
   type OrderStatus,
+  type OrderWhatsAppNotification,
   type PaymentMethod,
   type StoreSettings,
 } from '../lib/orderTypes';
@@ -144,6 +149,8 @@ export default function Counter() {
   const [menuItems, setMenuItems] = useState<LiveMenuItem[]>([]);
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
+  const [waNotifsByOrder, setWaNotifsByOrder] = useState<Record<string, OrderWhatsAppNotification[]>>({});
+  const [waSendingId, setWaSendingId] = useState<string | null>(null);
 
   // Ops controls
   const [soundOn, setSoundOn] = useState<boolean>(() => store.get<boolean>('counterSound') ?? true);
@@ -345,6 +352,11 @@ export default function Counter() {
       seenIdsRef.current = new Set(list.map((o) => o.id));
       loadedOnceRef.current = true;
       setOrders(list);
+      if (isSupabaseConfigured && list.length > 0) {
+        fetchOrderWhatsAppNotifications(list.map((o) => o.id))
+          .then(setWaNotifsByOrder)
+          .catch(() => {});
+      }
     } catch (err) {
       setErrToast(err instanceof Error ? err.message : 'Failed to refresh orders.');
     }
@@ -418,6 +430,14 @@ export default function Counter() {
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback' }, () => {
           fetchFeedbackItems().then(setFeedback).catch(() => {});
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'whatsapp_notifications' }, () => {
+          const ids = Array.from(seenIdsRef.current);
+          if (ids.length > 0) {
+            fetchOrderWhatsAppNotifications(ids)
+              .then(setWaNotifsByOrder)
+              .catch(() => {});
+          }
         })
         .subscribe((status) => {
           setLiveStatus(status === 'SUBSCRIBED' ? 'live' : 'connecting');
@@ -513,10 +533,37 @@ export default function Counter() {
       if (patch.status === 'preparing' && autoPrintRef.current) {
         handlePrintKot(updated);
       }
+      if (patch.status && isSupabaseConfigured) {
+        setTimeout(() => {
+          const ids = Array.from(seenIdsRef.current);
+          if (ids.length > 0) {
+            fetchOrderWhatsAppNotifications(ids).then(setWaNotifsByOrder).catch(() => {});
+          }
+        }, 1200);
+      }
     } catch (err) {
       setErrToast(err instanceof Error ? err.message : 'Update failed.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleSendWhatsAppApi = async (order: OrderRecord) => {
+    setWaSendingId(order.id);
+    try {
+      const res = await sendOrderWhatsAppViaApi(order.id, order.status);
+      if (res.ok) {
+        setSettingsSavedMsg(`${formatToken(order.token_no)}: ${res.message}`);
+        setTimeout(() => setSettingsSavedMsg(''), 3500);
+      } else {
+        setErrToast(`${formatToken(order.token_no)}: ${res.message}`);
+      }
+      const ids = Array.from(seenIdsRef.current);
+      if (ids.length > 0) {
+        fetchOrderWhatsAppNotifications(ids).then(setWaNotifsByOrder).catch(() => {});
+      }
+    } finally {
+      setWaSendingId(null);
     }
   };
 
@@ -1425,6 +1472,17 @@ export default function Counter() {
                       : '';
                     const isNew = highlighted.has(order.id);
                     const busy = busyId === order.id;
+                    const orderWaNotifs = waNotifsByOrder[order.id] ?? [];
+                    const currentWaNotif = orderWaNotifs.find((n) => n.event_type === order.status);
+                    const badgeWaNotif = currentWaNotif ?? orderWaNotifs[0];
+                    const waAlreadySent =
+                      currentWaNotif?.status === 'sent' ||
+                      currentWaNotif?.status === 'delivered' ||
+                      currentWaNotif?.status === 'read';
+                    const waInFlightOrAmbiguous =
+                      currentWaNotif?.status === 'sending' ||
+                      currentWaNotif?.status === 'ambiguous';
+                    const waSending = waSendingId === order.id;
                     const elapsed = formatElapsed(order.created_at, nowMs);
                     const urgent = isActiveStatus(order.status) && elapsed.minutes >= 15;
                     const warn = isActiveStatus(order.status) && elapsed.minutes >= 8 && !urgent;
@@ -1461,6 +1519,48 @@ export default function Counter() {
                                 <span className="rounded-full bg-char/10 px-2 py-0.5 text-[10px] font-bold text-char">
                                   Walk-in
                                 </span>
+                              )}
+                              {badgeWaNotif ? (
+                                <span
+                                  title={
+                                    badgeWaNotif.error_code
+                                      ? `WA ${badgeWaNotif.event_type}: ${badgeWaNotif.error_code}`
+                                      : badgeWaNotif.skip_reason
+                                        ? `WA ${badgeWaNotif.event_type} skipped: ${badgeWaNotif.skip_reason}`
+                                        : `WA ${badgeWaNotif.event_type}: ${badgeWaNotif.status}`
+                                  }
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                                    badgeWaNotif.status === 'read' || badgeWaNotif.status === 'delivered'
+                                      ? 'bg-leaf text-cream'
+                                      : badgeWaNotif.status === 'sent'
+                                        ? 'bg-leaf/15 text-leaf'
+                                        : badgeWaNotif.status === 'failed'
+                                          ? 'bg-red/15 text-red'
+                                          : badgeWaNotif.status === 'ambiguous' || badgeWaNotif.status === 'sending' || badgeWaNotif.status === 'pending'
+                                            ? 'bg-amber/25 text-[#6B3F06]'
+                                            : 'bg-char/10 text-brown'
+                                  }`}
+                                >
+                                  {badgeWaNotif.status === 'read'
+                                    ? '✓✓ WA Read'
+                                    : badgeWaNotif.status === 'delivered'
+                                      ? '✓✓ WA Delivered'
+                                      : badgeWaNotif.status === 'sent'
+                                        ? '✓ WA Sent'
+                                        : badgeWaNotif.status === 'failed'
+                                          ? 'WA Failed'
+                                          : badgeWaNotif.status === 'ambiguous'
+                                            ? 'WA Check'
+                                            : badgeWaNotif.status === 'skipped'
+                                              ? 'WA Skipped'
+                                              : 'WA Sending…'}
+                                </span>
+                              ) : (
+                                order.whatsapp_updates_opt_in && (
+                                  <span className="rounded-full bg-leaf/10 px-2 py-0.5 text-[10px] font-bold text-leaf">
+                                    WA Opted In
+                                  </span>
+                                )
                               )}
                             </div>
                             <div className="mt-1.5 text-sm font-bold">
@@ -1646,6 +1746,33 @@ export default function Counter() {
                           >
                             <Printer className="h-4 w-4" /> KOT
                           </button>
+
+                          {isSupabaseConfigured && order.mobile && order.whatsapp_updates_opt_in && (
+                            <button
+                              type="button"
+                              disabled={waSending || waAlreadySent || waInFlightOrAmbiguous}
+                              onClick={() => handleSendWhatsAppApi(order)}
+                              className={`inline-flex !min-h-[42px] items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-extrabold tap disabled:cursor-not-allowed disabled:opacity-65 ${
+                                waAlreadySent
+                                  ? 'border-leaf/30 bg-leaf/10 text-leaf'
+                                  : waInFlightOrAmbiguous
+                                    ? 'border-amber/50 bg-amber/15 text-[#6B3F06]'
+                                    : 'border-leaf bg-leaf text-cream hover:opacity-95'
+                              }`}
+                              title="Send this order status directly via WhatsApp API"
+                            >
+                              <Send className="h-3.5 w-3.5" />
+                              {waSending
+                                ? 'Sending…'
+                                : waAlreadySent
+                                  ? 'WA Sent'
+                                  : currentWaNotif?.status === 'ambiguous'
+                                    ? 'WA Check'
+                                    : currentWaNotif?.status === 'sending'
+                                      ? 'WA Pending'
+                                      : 'Send WA'}
+                            </button>
+                          )}
 
                           {waUrl && (
                             <a
@@ -2118,6 +2245,117 @@ export default function Counter() {
                   className="btn-red !min-h-[40px] !py-2 !text-sm"
                 >
                   Save Perk &amp; Store Settings
+                </button>
+              </div>
+
+              {/* WhatsApp Order-Status Automation Controls */}
+              <div className="card space-y-3 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <MessageCircle className="h-5 w-5 text-leaf" />
+                    <h2 className="h-display text-xl">WhatsApp Order Updates</h2>
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                      settings.whatsapp_auto_enabled ? 'bg-leaf/15 text-leaf' : 'bg-char/10 text-brown'
+                    }`}
+                  >
+                    {settings.whatsapp_auto_enabled ? 'Auto On' : 'Auto Off'}
+                  </span>
+                </div>
+
+                <p className="text-xs text-brown">
+                  Only guests who check the order-status WhatsApp opt-in receive API updates (never marketing opt-in or STOP opted-out guests). You can also tap <strong>Send WA</strong> on any opted-in order card.
+                </p>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-cream/60 px-3 py-2 text-sm font-bold">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settings.whatsapp_auto_enabled)}
+                      onChange={(e) =>
+                        setSettings({ ...settings, whatsapp_auto_enabled: e.target.checked })
+                      }
+                      className="h-4 w-4 accent-red"
+                    />
+                    Enable Auto WhatsApp Updates
+                  </label>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-brown">
+                      Daily Send Cap (0 = no limit)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={10000}
+                      value={settings.whatsapp_daily_cap ?? 0}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          whatsapp_daily_cap: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                        })
+                      }
+                      className="mt-0.5 h-10 w-full rounded-xl border border-line bg-cream/60 px-3 text-sm font-bold tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1.5 text-[11px] font-bold uppercase text-brown">
+                    Auto-send on statuses (recommended: Ready + Cancelled)
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['received', 'preparing', 'ready', 'completed', 'cancelled'] as const).map((evt) => {
+                      const active = Boolean(settings.whatsapp_events?.[evt]);
+                      return (
+                        <button
+                          key={evt}
+                          type="button"
+                          onClick={() =>
+                            setSettings({
+                              ...settings,
+                              whatsapp_events: {
+                                ...DEFAULT_WHATSAPP_EVENTS,
+                                ...(settings.whatsapp_events ?? {}),
+                                [evt]: !active,
+                              },
+                            })
+                          }
+                          className={`rounded-full border px-3 py-1 text-xs font-extrabold capitalize tap ${
+                            active
+                              ? 'border-leaf bg-leaf text-cream'
+                              : 'border-line bg-cream text-brown'
+                          }`}
+                        >
+                          {active ? `✓ ${evt}` : evt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <p className="text-[11px] font-semibold text-brown">
+                  Server env kill-switch (<code className="rounded bg-cream px-1">WHATSAPP_AUTO_DISPATCH_ENABLED</code> or <code className="rounded bg-cream px-1">WHATSAPP_MANUAL_API_SEND_ENABLED</code>) must also be <code className="rounded bg-cream px-1">true</code> on Vercel. Production defaults remain OFF.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSaveSettings(
+                      {
+                        whatsapp_auto_enabled: Boolean(settings.whatsapp_auto_enabled),
+                        whatsapp_events: {
+                          ...DEFAULT_WHATSAPP_EVENTS,
+                          ...(settings.whatsapp_events ?? {}),
+                        },
+                        whatsapp_daily_cap: Math.max(0, Math.floor(settings.whatsapp_daily_cap ?? 0)),
+                      },
+                      'WhatsApp settings saved!'
+                    )
+                  }
+                  className="btn !min-h-[40px] bg-leaf !py-2 !text-sm text-cream"
+                >
+                  Save WhatsApp Settings
                 </button>
               </div>
 

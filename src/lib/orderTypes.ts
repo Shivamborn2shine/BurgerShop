@@ -11,6 +11,44 @@ export type OrderType = 'dine_in' | 'takeaway';
 export type OrderSource = 'qr' | 'counter';
 export type WhatsAppOrderEvent = OrderStatus;
 export type WhatsAppEventToggles = Record<WhatsAppOrderEvent, boolean>;
+export type WhatsAppNotificationStatus =
+  | 'pending'
+  | 'sending'
+  | 'sent'
+  | 'delivered'
+  | 'read'
+  | 'failed'
+  | 'ambiguous'
+  | 'skipped';
+
+export interface OrderWhatsAppNotification {
+  id: string;
+  order_id: string;
+  event_type: OrderStatus;
+  status: WhatsAppNotificationStatus;
+  outcome_certainty: 'definite' | 'ambiguous';
+  template_name: string;
+  skip_reason: string;
+  error_code: string;
+  sent_at: string | null;
+  delivered_at: string | null;
+  read_at: string | null;
+  updated_at: string;
+}
+
+export type SendOrderWhatsAppResult =
+  | {
+      ok: true;
+      status: 'sent' | 'already_sent' | 'ambiguous';
+      eventType: OrderStatus;
+      notificationStatus: WhatsAppNotificationStatus;
+      message: string;
+    }
+  | {
+      ok: false;
+      code: string;
+      message: string;
+    };
 
 export const DEFAULT_WHATSAPP_EVENTS: WhatsAppEventToggles = {
   received: false,
