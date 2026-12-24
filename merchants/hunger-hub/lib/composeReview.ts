@@ -1,25 +1,14 @@
 import { business } from '../data/business';
 import { dishById, tx, type Lang } from '../data/menu';
-import { BAD, CLOSERS, GOOD, HIGHLIGHTS, type Chip, type Mood } from '../data/reviewChips';
+import { BAD, CLOSERS, GOOD, HIGHLIGHTS, type Mood } from '../data/reviewChips';
 
 export interface ReviewInput {
   dishIds: string[]; mood: Mood | null; good: string[]; bad: string[]; highlights: string[];
   note: string; lang: Lang; length: 'short' | 'detailed';
 }
 
-export const hasSubstance = (i: ReviewInput) =>
-  !!i.mood || i.good.length > 0 || i.bad.length > 0 || i.highlights.length > 0 || i.note.trim().split(/\s+/).filter(Boolean).length >= 3;
-
-/** Small seeded PRNG so "Try another version" gives a different but deterministic draft. */
-function rng(seed: number) {
-  return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-const pick = <T,>(r: () => number, a: T[]) => a[Math.floor(r() * a.length)];
-const shuffle = <T,>(r: () => number, a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const AND: Record<Lang, string> = { en: 'and', hi: 'और', hinglish: 'aur' };
-const join = (parts: string[], lang: Lang) => parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} ${AND[lang]} ${parts[parts.length - 1]}`;
-const end = (s: string, lang: Lang) => { const t = s.trim(); if (!t) return ''; return /[.!?।]$/.test(t) ? t : t + (lang === 'hi' ? '।' : '.'); };
+import {createComposer,pick,shuffle,join} from '../../../src/core/composeReview';
+export {hasSubstance} from '../../../src/core/composeReview';
 
 const N = business.name;
 /* Big, equivalent phrase banks — every line only rephrases what the guest picked; none adds a new claim. */
@@ -76,25 +65,7 @@ const BUT: Record<Lang, string[]> = {
   hi: ['हालाँकि, ', 'एक बात सुधारी जा सकती है: ', 'बस ', 'लेकिन '],
 };
 const FIRST_GOOD: Record<Lang, string[]> = { en: ['', '', 'Honestly, ', 'Loved that ', 'Really liked that ', 'Must say, '], hinglish: ['', '', 'Sach mein, ', 'Achha laga ki '], hi: ['', '', 'सच में, '] };
-/** Short positive wrap-up — only for good/loved visits, never a promise to return or a recommendation. */
-const WRAP: Record<Lang, Record<'loved' | 'good', string[]>> = {
-  en: { loved: ['Great experience overall.', 'Loved it overall.', 'All in all, a great visit.', 'Thoroughly enjoyed it.', 'Really happy with it.'],
-    good: ['Good experience overall.', 'Satisfied overall.', 'All in all, a good visit.', 'Happy with it overall.'] },
-  hinglish: { loved: ['Overall full maza aaya.', 'Kul milake zabardast experience.', 'Overall ekdum khush hoon.'], good: ['Overall achha raha.', 'Kul milake satisfied hoon.', 'Overall khush hoon.'] },
-  hi: { loved: ['कुल मिलाकर शानदार अनुभव।', 'कुल मिलाकर बहुत मज़ा आया।'], good: ['कुल मिलाकर अच्छा अनुभव।', 'कुल मिलाकर संतुष्ट हूँ।'] },
-};
-const WHERE: Record<Lang, string[]> = {
-  en: ['It’s on Sahastradhara Road, near IT Park.', 'You’ll find it on Sahastradhara Road near IT Park.', 'Handy spot near IT Park on Sahastradhara Road.'],
-  hinglish: ['Sahastradhara Road pe, IT Park ke paas hai.', 'IT Park ke paas, Sahastradhara Road pe hai.'],
-  hi: ['सहस्रधारा रोड पर, आईटी पार्क के पास है।'],
-};
-
-const say = (r: () => number, c: Chip, lang: Lang) => pick(r, c.say[lang]?.length ? c.say[lang] : c.say.en);
-const byIds = (list: Chip[], ids: string[]) => list.filter((c) => ids.includes(c.id));
-const SAME = /great experience|good experience|enjoyed|loved|satisfied|maza|achha raha|achha laga|शानदार|अच्छा अनुभव|संतुष्ट/i;
-
-export function composeReview(i: ReviewInput, seed: number): string {
-  const r = rng(seed * 9973 + 17);
+function opening(i:ReviewInput,r:()=>number) {
   const L = i.lang;
   const short = i.length === 'short';
   const positive = i.mood === 'loved' || i.mood === 'good' || (!i.mood && !i.bad.length);
@@ -114,42 +85,6 @@ export function composeReview(i: ReviewInput, seed: number): string {
     if (tried && r() < 0.25) s.push(tried, open); else s.push(open, ...(tried ? [tried] : []));
   }
 
-  // 2. what was good — dish highlights and general likes, in either order, as lists or separate sentences
-  const firsts = positive ? FIRST_GOOD[L] : [''];
-  const hl = shuffle(r, byIds(Object.values(HIGHLIGHTS).flat(), i.highlights)).map((c) => say(r, c, L)).slice(0, short ? 1 : 4);
-  const good = shuffle(r, byIds(GOOD, i.good)).map((c) => say(r, c, L)).slice(0, short ? 2 : 6);
-  const blocks = r() < 0.5 ? [hl, good] : [good, hl];
-  let said = 0;
-  for (const b of blocks) {
-    if (!b.length) continue;
-    const lead = said ? pick(r, ALSO[L]) : pick(r, firsts);
-    if (!short && b.length >= 3 && r() < 0.5) {
-      // split into two sentences
-      s.push(end(cap(lead + join(b.slice(0, 2), L)), L));
-      s.push(end(pick(r, ALSO[L]) + join(b.slice(2), L), L).replace(/^([a-z])/, (m) => m.toUpperCase()));
-    } else if (!short && b.length >= 2 && r() < 0.3) {
-      // one short sentence each
-      b.forEach((c, k) => s.push(end(cap(k ? c : lead + c), L)));
-    } else s.push(end(cap(lead + join(b, L)), L));
-    said++;
-  }
-
-  // 3. honest criticism stays in
-  const bad = shuffle(r, byIds(BAD, i.bad)).map((c) => say(r, c, L)).slice(0, short ? 2 : 7);
-  if (bad.length) s.push(end(pick(r, BUT[L]) + join(bad, L), L));
-
-  // 4. the guest's own words, verbatim
-  const note = i.note.trim().replace(/\s+/g, ' ');
-  if (note) s.push(end(cap(note), L));
-
-  // 5. optional location line and wrap-up — never repeating what the opener already said
-  const text = () => s.join(' ');
-  if (!short && r() < 0.35) s.push(pick(r, WHERE[L]));
-  const closers = byIds(CLOSERS, i.good).map((c) => say(r, c, L));
-  if (closers.length) s.push(end(closers.join(L === 'en' ? ' and ' : ', '), L).replace(/ and ([A-Z])/, (_, c) => ' and ' + c.toLowerCase()));
-  else if ((i.mood === 'loved' || i.mood === 'good') && !bad.length && r() < (short ? 0.3 : 0.6)) {
-    const wraps = WRAP[L][i.mood].filter((w) => !(SAME.test(w) && SAME.test(text())));
-    if (wraps.length) s.push(pick(r, wraps));
-  }
-  return s.join(' ');
+  return s;
 }
+export const composeReview = createComposer<ReviewInput>({GOOD,BAD,CLOSERS,HIGHLIGHTS,FIRST_GOOD,ALSO,BUT,opening});

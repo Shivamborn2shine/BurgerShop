@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { composeReview, hasSubstance, type ReviewInput } from '../src/lib/composeReview';
-import { matchCravings } from '../src/lib/craving';
-import { dishes } from '../src/data/menu';
+import { composeReview, hasSubstance, type ReviewInput } from '../merchants/hunger-hub/lib/composeReview';
+import { matchCravings } from '../merchants/hunger-hub/lib/craving';
+import { dishes } from '../merchants/hunger-hub/data/menu';
 
 const base: ReviewInput = { dishIds: [], mood: null, good: [], bad: [], highlights: [], note: '', lang: 'en', length: 'short' };
 
@@ -81,8 +81,8 @@ describe('menu data', () => {
   });
 });
 
-import { androidIntent, iosAppUrl } from '../src/lib/googleReview';
-import { business } from '../src/data/business';
+import { androidIntent, iosAppUrl } from '../merchants/hunger-hub/lib/googleReview';
+import { business } from '../merchants/hunger-hub/data/business';
 describe('google review handoff', () => {
   it('builds an Android intent for the Maps app with a web review fallback', () => {
     const u = androidIntent();
@@ -98,7 +98,7 @@ describe('google review handoff', () => {
   });
 });
 
-import { categories, popularDishes } from '../src/data/menu';
+import { categories, popularDishes } from '../merchants/hunger-hub/data/menu';
 describe('popular ordering', () => {
   it('lists momos → noodles → pasta, all servable', () => {
     const p = popularDishes();
@@ -114,8 +114,8 @@ describe('popular ordering', () => {
   });
 });
 
-import { fingerprint } from '../src/lib/reviewMemory';
-import { uniqueLocal } from '../src/lib/reviewApi';
+import { fingerprint } from '../merchants/hunger-hub/lib/reviewMemory';
+import { uniqueLocal } from '../merchants/hunger-hub/lib/reviewApi';
 describe('review variety & never-repeat', () => {
   const same: ReviewInput = { ...base, mood: 'loved', dishIds: ['m5', 'c3'], good: ['taste', 'service'], highlights: ['h-wrap'] };
   it('gives many different wordings for the very same picks, in every language', () => {

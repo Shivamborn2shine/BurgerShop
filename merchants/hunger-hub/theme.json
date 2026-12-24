@@ -1,0 +1,46 @@
+{
+  "theme": {
+    "colors": {
+      "cream": "rgb(var(--cream) / <alpha-value>)",
+      "paper": "rgb(var(--paper) / <alpha-value>)",
+      "red": {
+        "DEFAULT": "rgb(var(--red) / <alpha-value>)",
+        "deep": "rgb(var(--red-deep) / <alpha-value>)",
+        "soft": "rgb(var(--red-soft) / <alpha-value>)"
+      },
+      "char": "rgb(var(--char) / <alpha-value>)",
+      "brown": "rgb(var(--brown) / <alpha-value>)",
+      "amber": "rgb(var(--amber) / <alpha-value>)",
+      "line": "rgb(var(--line) / <alpha-value>)",
+      "focus": "rgb(var(--focus) / <alpha-value>)",
+      "leaf": "rgb(var(--leaf) / <alpha-value>)"
+    },
+    "fontFamily": {
+      "display": [
+        "var(--font-display)"
+      ],
+      "sans": [
+        "var(--font-sans)"
+      ]
+    },
+    "boxShadow": {
+      "card": "0 1px 0 rgba(36,27,24,.04), 0 10px 30px -12px rgba(140,23,33,.18)",
+      "lift": "0 20px 40px -18px rgba(140,23,33,.45)"
+    }
+  },
+  "tokens": {
+    "cream": "255 246 232",
+    "paper": "255 252 246",
+    "red": "185 35 47",
+    "red-deep": "140 23 33",
+    "red-soft": "248 225 220",
+    "char": "36 27 24",
+    "brown": "102 83 74",
+    "amber": "229 166 75",
+    "line": "230 216 202",
+    "focus": "21 91 154",
+    "leaf": "47 125 75",
+    "font-display": "Fraunces, Georgia, serif",
+    "font-sans": "\"Plus Jakarta Sans\", \"Noto Sans Devanagari\", system-ui, sans-serif"
+  }
+}

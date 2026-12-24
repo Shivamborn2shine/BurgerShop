@@ -4,11 +4,12 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "node scripts/select.mjs && vite",
+    "build": "node scripts/select.mjs && tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit",
-    "test": "vitest run"
+    "typecheck": "node scripts/select.mjs && tsc -b --noEmit",
+    "test": "vitest run",
+    "build:all": "npm run typecheck && node scripts/build-all.mjs"
   },
   "dependencies": {
     "framer-motion": "^11.11.17",
@@ -28,5 +29,9 @@
     "typescript": "^5.6.3",
     "vite": "^5.4.11",
     "vitest": "^2.1.5"
+  },
+  "onescan360": {
+    "merchant": "hunger-hub",
+    "core": "see CORE.md"
   }
 }

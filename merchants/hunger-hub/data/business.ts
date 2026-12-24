@@ -19,6 +19,8 @@ export const business = {
   /** Opens Google's "write a review" dialog for this exact listing. */
   googleReviewUrl: `https://search.google.com/local/writereview?placeid=${PLACE_ID}`,
   /** Opens the listing in Google Maps (directions, photos, hours). */
+  googleSearchUrl: 'https://www.google.com/search?q=The+Hunger+Hub+Sahastradhara+Road+Dehradun',
+  mapsSearchUrl: 'https://www.google.com/maps/search/?api=1&query=The%20Hunger%20Hub%20Dehradun&query_place_id=' + PLACE_ID,
   mapsUrl: `https://www.google.com/maps/search/?api=1&query=The%20Hunger%20Hub%20Dehradun&query_place_id=${PLACE_ID}`,
   address: 'Sahastradhara Rd, near Siddhartha Hospital, near IT Park, Rajeshwar Nagar Phase 2, Danda Lakhond, Dehradun, Uttarakhand 248013',
   addressShort: 'Sahastradhara Rd, near IT Park, Dehradun',
@@ -32,3 +34,5 @@ export const business = {
   /** Demo-only table QR tokens. Production resolves opaque tokens server-side. */
   demoTables: { 'tbl-7f3a9c': 'T-01', 'tbl-2b81de': 'T-02', 'tbl-c04e55': 'T-03', 'tbl-91aa20': 'T-04' } as Record<string, string>,
 };
+
+export const googleReviewUrl = () => business.googleReviewUrl;

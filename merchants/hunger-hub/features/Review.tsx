@@ -286,7 +286,7 @@ function GoogleLink() {
 function Draft({ draft, text, setText, busy, onRegen }: { draft: Draft | null; text: string; setText: (s: string) => void; busy: boolean; onRegen: () => void }) {
   const { t } = useI18n();
   const [edit, setEdit] = useState(false);
-  useEffect(() => setEdit(false), [draft]);
+  useEffect(() => setEdit(draft?.text === ''), [draft]);
   return (
     <div className="relative mt-4 overflow-hidden rounded-[24px] bg-paper shadow-lift ring-1 ring-red/10">
       <div className="flex items-center justify-between px-4 pt-3.5">

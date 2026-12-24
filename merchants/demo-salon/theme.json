@@ -1,0 +1,17 @@
+{
+  "theme": {
+    "colors": {
+      "ink": "rgb(var(--ink) / <alpha-value>)",
+      "plum": "rgb(var(--plum) / <alpha-value>)",
+      "linen": "rgb(var(--linen) / <alpha-value>)"
+    },
+    "fontFamily": { "display": ["var(--font-display)"], "sans": ["var(--font-sans)"] }
+  },
+  "tokens": {
+    "ink": "56 37 48",
+    "plum": "112 48 82",
+    "linen": "253 246 239",
+    "font-display": "Georgia, serif",
+    "font-sans": "system-ui, sans-serif"
+  }
+}

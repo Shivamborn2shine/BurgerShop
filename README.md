@@ -59,3 +59,7 @@ Logo assets in `public/brand/` (cut from the owner's artwork). Phone, WhatsApp, 
 
 ## Not built yet (PRD milestone M5+)
 Admin dashboard (menu CMS, QR export, analytics, feedback inbox), Supabase schema/RLS, durable rate limiting, consent-based analytics.
+
+## OneScan360 merchant core
+
+Since 2026-12-25 this site runs on the shared OneScan360 core (`src/core/`). Everything specific to this business is in `merchants/hunger-hub/`, which is the default merchant (`package.json → onescan360.merchant`). No Vercel env change is needed. `merchants/demo-salon/` is a fictional test fixture and is never deployed. To update the core, see [CORE.md](CORE.md). The synced template commit is in `CORE-VERSION`.

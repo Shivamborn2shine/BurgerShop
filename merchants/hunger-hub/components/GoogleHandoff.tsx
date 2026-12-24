@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import {useHandoff} from '../../../src/core/useHandoff';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ExternalLink, X } from 'lucide-react';
 import { handoffStore, launchGoogleMaps, openReviewInBrowser } from '../lib/googleReview';
@@ -14,12 +14,7 @@ const MapsPin = () => (
 /** Bottom sheet shown when we hand the guest to Google Maps: confirms the copy and shows the 3 taps to post. */
 export function GoogleHandoff() {
   const { t } = useI18n();
-  const st = useSyncExternalStore(handoffStore.subscribe, handoffStore.get);
-  useEffect(() => {
-    if (!st.open) return;
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && handoffStore.close();
-    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
-  }, [st.open]);
+  const st = useHandoff(handoffStore);
   const steps = [t('gh_s1'), t('gh_s2'), t('gh_s3')];
 
   return (
