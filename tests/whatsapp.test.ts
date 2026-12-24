@@ -32,6 +32,7 @@ import webhookHandler, {
   processMetaWebhookEvents,
 } from '../api/whatsapp/webhook.js';
 import { createStaffSendHandler, type StaffSendDeps } from '../api/whatsapp/send.js';
+import { createCustomSendHandler, type CustomSendDeps } from '../api/whatsapp/custom-send.js';
 import type {
   CompleteNotificationInput,
   OrderNotificationSnapshot,
@@ -512,6 +513,14 @@ describe('whatsappCore helpers', () => {
       source: 'whatsapp_stop',
     });
     expect(parsed.optOuts[1].phoneNumberId).toBe('pn_store_2');
+    // Non-STOP message opens 24h inbound window; STOP messages MUST NOT open a window.
+    expect(parsed.inboundWindows).toEqual([
+      {
+        phoneNumberId: 'pn_store_1',
+        mobileHash: hashCanonicalMobile('9876543211'),
+        mobileLast4: '3211',
+      },
+    ]);
   });
 });
 
@@ -1700,6 +1709,180 @@ describe('POST /api/whatsapp/send (staff-authenticated 1-tap Counter send)', () 
       errorCode: '131047',
       errorSummary: 'Window closed',
     });
+  });
+});
+
+describe('POST /api/whatsapp/custom-send (single + group 24h custom text)', () => {
+  const savedEnv = { ...process.env };
+
+  beforeEach(() => {
+    delete process.env.WHATSAPP_AUTO_DISPATCH_ENABLED;
+    delete process.env.WHATSAPP_MANUAL_API_SEND_ENABLED;
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    delete process.env.WHATSAPP_ACCESS_TOKEN;
+    delete process.env.WHATSAPP_META_API_VERSION;
+  });
+
+  afterEach(() => {
+    for (const k of Object.keys(process.env)) {
+      if (!(k in savedEnv)) delete process.env[k];
+    }
+    Object.assign(process.env, savedEnv);
+  });
+
+  function enableEnv() {
+    process.env.WHATSAPP_MANUAL_API_SEND_ENABLED = 'true';
+    process.env.WHATSAPP_PHONE_NUMBER_ID = '123456';
+    process.env.WHATSAPP_ACCESS_TOKEN = 'tok';
+    process.env.WHATSAPP_META_API_VERSION = TEST_GRAPH_VERSION;
+  }
+
+  function makeDeps(overrides: Partial<CustomSendDeps> = {}): CustomSendDeps {
+    return {
+      authenticateStaff: async () => ({
+        ok: true,
+        staff: { userId: 'staff-1', storeId: 1, role: 'counter' },
+      }),
+      getStoreSettings: async () => makeSettings({ whatsapp_daily_cap: 0 }),
+      isOptedOut: async () => false,
+      hasActive24hWindow: async () => true,
+      getSentTodayCount: async () => 0,
+      recordCustomSend: async () => {},
+      createAdapter: () => ({
+        providerName: 'mock',
+        sendTemplate: vi.fn(async () => ({ kind: 'sent' as const, providerMessageId: 'wamid.UNUSED' })),
+        sendText: vi.fn(async () => ({ kind: 'sent' as const, providerMessageId: 'wamid.CUST_1' })),
+      }),
+      ...overrides,
+    };
+  }
+
+  it('enforces method, disabled default, auth, and recipient bounds', async () => {
+    const handler = createCustomSendHandler(() => makeDeps());
+
+    const r405 = makeMockRes();
+    await handler({ method: 'GET', headers: {} }, r405.res);
+    expect(r405.statusCode).toBe(405);
+
+    const rDisabled = makeMockRes();
+    await handler(
+      { method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { recipients: [{ mobile: '9876543210', message: 'Hi' }] } },
+      rDisabled.res
+    );
+    expect(rDisabled.statusCode).toBe(503);
+
+    enableEnv();
+    const r401 = makeMockRes();
+    await handler({ method: 'POST', headers: {}, body: { recipients: [{ mobile: '9876543210', message: 'Hi' }] } }, r401.res);
+    expect(r401.statusCode).toBe(401);
+
+    const r400Empty = makeMockRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { recipients: [] } }, r400Empty.res);
+    expect(r400Empty.statusCode).toBe(400);
+
+    const tooMany = Array.from({ length: 26 }, (_, i) => ({
+      mobile: `98765432${String(i).padStart(2, '0')}`,
+      message: 'Hi',
+    }));
+    const r400Many = makeMockRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer jwt' }, body: { recipients: tooMany } }, r400Many.res);
+    expect(r400Many.statusCode).toBe(400);
+  });
+
+  it('enforces strict 24h window for groups, STOP opt-out, daily cap, dedupe, and minimal-PII audit', async () => {
+    enableEnv();
+    const optedOutHash = hashCanonicalMobile('9876543211');
+    const openWindowHash = hashCanonicalMobile('9876543210');
+    const audits: { mobileHash: string; status: string; messageChars: number }[] = [];
+    const sendText = vi.fn(async () => ({ kind: 'sent' as const, providerMessageId: 'wamid.GRP_OK' }));
+
+    const handler = createCustomSendHandler(() =>
+      makeDeps({
+        getStoreSettings: async () => makeSettings({ whatsapp_daily_cap: 1 }),
+        isOptedOut: async (_storeId, h) => h === optedOutHash,
+        hasActive24hWindow: async (_storeId, h) => h === openWindowHash,
+        recordCustomSend: async (entry) => {
+          audits.push({ mobileHash: entry.mobileHash, status: entry.status, messageChars: entry.messageChars });
+        },
+        createAdapter: () => ({
+          providerName: 'mock',
+          sendTemplate: vi.fn(async () => ({ kind: 'sent' as const, providerMessageId: 'wamid.UNUSED' })),
+          sendText,
+        }),
+      })
+    );
+
+    const rGroup = makeMockRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer jwt' },
+        body: {
+          recipients: [
+            { mobile: '9876543210', message: 'Secret text for guest 1' },
+            { mobile: '+91 98765 43210', message: 'Duplicate' },
+            { mobile: '9876543211', message: 'Blocked STOP' },
+            { mobile: '9876543212', message: 'No 24h window' },
+          ],
+        },
+      },
+      rGroup.res
+    );
+
+    expect(rGroup.statusCode).toBe(200);
+    const json = rGroup.jsonBody as {
+      summary: { total: number; sent: number; skipped: number; failed: number; ambiguous: number };
+      results: { mobileLast4: string; status: string; reason?: string }[];
+    };
+    expect(json.summary).toEqual({ total: 4, sent: 1, skipped: 3, failed: 0, ambiguous: 0 });
+    expect(json.results[0].status).toBe('sent');
+    expect(json.results[1].reason).toBe('duplicate_recipient');
+    expect(json.results[2].reason).toBe('opted_out');
+    expect(json.results[3].reason).toBe('no_active_24h_window');
+    expect(sendText).toHaveBeenCalledTimes(1);
+
+    // Ensure response and audit contain zero raw phone numbers or message bodies.
+    const serialized = JSON.stringify(rGroup.jsonBody);
+    expect(serialized).not.toContain('9876543210');
+    expect(serialized).not.toContain('Secret text for guest 1');
+    expect(audits).toHaveLength(1);
+    expect(audits[0].mobileHash).toBe(openWindowHash);
+    expect(audits[0].messageChars).toBe('Secret text for guest 1'.length);
+  });
+
+  it('tracks non-STOP inbound windows in webhook and verifies new migration SQL safety', async () => {
+    const windows: { storeId: number; last4: string }[] = [];
+    const res = await processMetaWebhookEvents(
+      {
+        statuses: [],
+        optOuts: [],
+        inboundWindows: [
+          { phoneNumberId: 'pn_1', mobileHash: hashCanonicalMobile('9876543215'), mobileLast4: '3215' },
+        ],
+      },
+      {
+        phoneNumberStoreMap: new Map([['pn_1', 1]]),
+        resolveStoreByPhoneNumberId: async () => null,
+        recordStatus: async () => true,
+        recordOptOut: async () => true,
+        recordInboundWindow: async (w, storeId) => {
+          windows.push({ storeId, last4: w.mobileLast4 });
+          return true;
+        },
+      }
+    );
+    expect(res).toEqual({ ok: true, statusesProcessed: 0, optOutsRecorded: 0 });
+    expect(windows).toEqual([{ storeId: 1, last4: '3215' }]);
+
+    const sql = readFileSync(
+      resolve(process.cwd(), 'supabase/migrations/20261225034000_whatsapp_custom_24h_windows.sql'),
+      'utf8'
+    );
+    expect(sql).toContain('alter table public.whatsapp_service_windows enable row level security');
+    expect(sql).toContain('alter table public.whatsapp_custom_sends enable row level security');
+    expect(sql).toContain('public.record_whatsapp_inbound_window');
+    expect(sql).toContain('private.is_staff_for_store(store_id)');
+    expect(sql).not.toContain('message_body');
   });
 });
 

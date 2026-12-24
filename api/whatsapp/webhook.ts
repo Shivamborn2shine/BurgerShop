@@ -13,6 +13,7 @@ import {
 } from '../_lib/whatsappCore.js';
 import type {
   ParsedMetaWebhook,
+  ParsedWebhookInboundWindow,
   ParsedWebhookOptOut,
   ParsedWebhookStatus,
 } from '../_lib/whatsappTypes.js';
@@ -44,6 +45,7 @@ export interface WebhookPersistenceDeps {
   resolveStoreByPhoneNumberId: (phoneNumberId: string) => Promise<number | null>;
   recordStatus: (status: ParsedWebhookStatus, storeId: number | null) => Promise<boolean>;
   recordOptOut: (optOut: ParsedWebhookOptOut, storeId: number) => Promise<boolean>;
+  recordInboundWindow?: (win: ParsedWebhookInboundWindow, storeId: number) => Promise<boolean>;
 }
 
 export type WebhookProcessResult =
@@ -152,6 +154,20 @@ export async function processMetaWebhookEvents(
       };
     }
     statusesProcessed++;
+  }
+
+  // Best-effort 24h window tracking for non-STOP inbound messages (never blocks STOP or status updates).
+  if (deps.recordInboundWindow && Array.isArray(parsed.inboundWindows)) {
+    for (const win of parsed.inboundWindows) {
+      if (!win.phoneNumberId) continue;
+      const storeId = await resolveStoreId(win.phoneNumberId);
+      if (storeId === null) continue;
+      try {
+        await deps.recordInboundWindow(win, storeId);
+      } catch {
+        // Non-fatal: unmigrated DBs or transient errors must not fail STOP/status webhook ACK.
+      }
+    }
   }
 
   return { ok: true, statusesProcessed, optOutsRecorded };
@@ -276,6 +292,18 @@ function createSupabaseWebhookDeps(
       });
       return !error;
     },
+    async recordInboundWindow(win: ParsedWebhookInboundWindow, storeId: number): Promise<boolean> {
+      const { error } = await supabase.rpc('record_whatsapp_inbound_window', {
+        p_store_id: storeId,
+        p_mobile_hash: win.mobileHash,
+        p_mobile_last4: win.mobileLast4,
+        p_inbound_at: new Date().toISOString(),
+      });
+      if (error && (error.code === 'PGRST202' || String(error.message || '').includes('Could not find the function'))) {
+        return true;
+      }
+      return !error;
+    },
   };
 }
 
@@ -327,7 +355,8 @@ export function createWebhookHandler(
     }
 
     const parsed = parseMetaWebhookPayload(parsedPayload);
-    if (parsed.statuses.length === 0 && parsed.optOuts.length === 0) {
+    const hasInboundWindows = Array.isArray(parsed.inboundWindows) && parsed.inboundWindows.length > 0;
+    if (parsed.statuses.length === 0 && parsed.optOuts.length === 0 && !hasInboundWindows) {
       return res.status(200).json({
         status: 'ok',
         statusesProcessed: 0,

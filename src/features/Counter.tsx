@@ -37,6 +37,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   checkStaffMembership,
   expireStaleOrders,
+  fetchActiveWhatsAppWindows,
   fetchCounterOrders,
   fetchFeedbackItems,
   fetchLiveMenuItems,
@@ -79,6 +80,7 @@ import {
   type OrderWhatsAppNotification,
   type PaymentMethod,
   type StoreSettings,
+  type WhatsAppActiveWindow,
   type WhatsAppOptOutSummary,
 } from '../lib/orderTypes';
 import { formatINR } from '../lib/money';
@@ -155,6 +157,7 @@ export default function Counter() {
   const [waNotifsByOrder, setWaNotifsByOrder] = useState<Record<string, OrderWhatsAppNotification[]>>({});
   const [recentWaNotifs, setRecentWaNotifs] = useState<OrderWhatsAppNotification[]>([]);
   const [waOptOuts, setWaOptOuts] = useState<WhatsAppOptOutSummary[]>([]);
+  const [waActiveWindows, setWaActiveWindows] = useState<WhatsAppActiveWindow[]>([]);
   const [waSendingId, setWaSendingId] = useState<string | null>(null);
 
   // Ops controls
@@ -389,18 +392,25 @@ export default function Counter() {
 
   const loadWhatsAppLogs = useCallback(async () => {
     if (!isSupabaseConfigured) return;
-    const [notifs, outs] = await Promise.all([
+    const [notifs, outs, wins] = await Promise.all([
       fetchRecentWhatsAppNotifications(30),
       fetchWhatsAppOptOuts(30),
+      fetchActiveWhatsAppWindows(100),
     ]);
     setRecentWaNotifs(notifs);
     setWaOptOuts(outs);
+    setWaActiveWindows(wins);
   }, []);
 
   // Load history when opening Customers, Reports, WhatsApp, or Order History view
   useEffect(() => {
     if (!authed) return;
-    if (tab === 'customers' || tab === 'reports' || (tab === 'orders' && orderView === 'history')) {
+    if (
+      tab === 'customers' ||
+      tab === 'reports' ||
+      tab === 'whatsapp' ||
+      (tab === 'orders' && orderView === 'history')
+    ) {
       void loadAllOrders();
     }
     if (tab === 'whatsapp') {
@@ -2403,12 +2413,14 @@ export default function Counter() {
           {tab === 'whatsapp' && (
             <CounterWhatsAppTab
               orders={orders}
+              customers={allCustomers}
               settings={settings}
               onChangeSettings={setSettings}
               onSaveSettings={handleSaveSettings}
               waNotifsByOrder={waNotifsByOrder}
               recentNotifs={recentWaNotifs}
               optOuts={waOptOuts}
+              activeWindows={waActiveWindows}
               waSendingId={waSendingId}
               onSendOrderWa={handleSendWhatsAppApi}
               onRefreshLogs={loadWhatsAppLogs}

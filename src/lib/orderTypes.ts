@@ -44,6 +44,45 @@ export interface WhatsAppOptOutSummary {
   opted_out_at: string;
 }
 
+export interface WhatsAppActiveWindow {
+  mobile_hash: string;
+  mobile_last4: string;
+  last_inbound_at: string;
+  window_expires_at: string;
+}
+
+export interface CustomWhatsAppSendRecipient {
+  mobile: string;
+  message: string;
+}
+
+export interface CustomWhatsAppSendResult {
+  mobileLast4: string;
+  status: 'sent' | 'skipped' | 'failed' | 'ambiguous';
+  reason?: string;
+  errorCode?: string;
+  errorSummary?: string;
+  providerMessageId?: string;
+}
+
+export type CustomWhatsAppSendResponse =
+  | {
+      ok: true;
+      summary: {
+        total: number;
+        sent: number;
+        skipped: number;
+        failed: number;
+        ambiguous: number;
+      };
+      results: CustomWhatsAppSendResult[];
+    }
+  | {
+      ok: false;
+      code: string;
+      message: string;
+    };
+
 export type SendOrderWhatsAppResult =
   | {
       ok: true;

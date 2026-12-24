@@ -175,7 +175,14 @@ export interface ParsedWebhookOptOut {
   source: 'whatsapp_stop';
 }
 
+export interface ParsedWebhookInboundWindow {
+  phoneNumberId: string;
+  mobileHash: string;
+  mobileLast4: string;
+}
+
 export interface ParsedMetaWebhook {
   statuses: ParsedWebhookStatus[];
   optOuts: ParsedWebhookOptOut[];
+  inboundWindows?: ParsedWebhookInboundWindow[];
 }

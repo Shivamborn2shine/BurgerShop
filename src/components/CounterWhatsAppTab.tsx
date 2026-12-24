@@ -14,13 +14,16 @@ import {
   formatTimeIST,
   formatToken,
   istDateString,
+  type CustomerProfile,
   type OrderRecord,
   type OrderStatus,
   type OrderWhatsAppNotification,
   type StoreSettings,
+  type WhatsAppActiveWindow,
   type WhatsAppOptOutSummary,
 } from '../lib/orderTypes';
 import { formatINR } from '../lib/money';
+import { CounterWhatsAppComposer } from './CounterWhatsAppComposer';
 
 const EVENT_OPTIONS: OrderStatus[] = [
   'received',
@@ -55,24 +58,28 @@ function waStatusMeta(status: OrderWhatsAppNotification['status']): {
 
 export function CounterWhatsAppTab({
   orders,
+  customers,
   settings,
   onChangeSettings,
   onSaveSettings,
   waNotifsByOrder,
   recentNotifs,
   optOuts,
+  activeWindows,
   waSendingId,
   onSendOrderWa,
   onRefreshLogs,
   isLiveBackend,
 }: {
   orders: OrderRecord[];
+  customers: CustomerProfile[];
   settings: StoreSettings;
   onChangeSettings: (next: StoreSettings) => void;
   onSaveSettings: (patch: Partial<StoreSettings>, msg?: string) => void;
   waNotifsByOrder: Record<string, OrderWhatsAppNotification[]>;
   recentNotifs: OrderWhatsAppNotification[];
   optOuts: WhatsAppOptOutSummary[];
+  activeWindows: WhatsAppActiveWindow[];
   waSendingId: string | null;
   onSendOrderWa: (order: OrderRecord, eventType?: OrderStatus) => void;
   onRefreshLogs: () => void;
@@ -172,6 +179,15 @@ export function CounterWhatsAppTab({
           <div className="mt-1 text-[11px] text-brown">Suppressed automatically</div>
         </div>
       </div>
+
+      {/* Custom Message Composer (Single Customer + Customer Group) */}
+      <CounterWhatsAppComposer
+        customers={customers}
+        optOuts={optOuts}
+        activeWindows={activeWindows}
+        isLiveBackend={isLiveBackend}
+        onAfterApiSend={onRefreshLogs}
+      />
 
       {/* Automation Settings Card */}
       <section className="card space-y-3 p-5">

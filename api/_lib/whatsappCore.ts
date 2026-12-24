@@ -8,6 +8,7 @@ import type {
   MetaTemplatePayload,
   OrderNotificationSnapshot,
   ParsedMetaWebhook,
+  ParsedWebhookInboundWindow,
   ParsedWebhookOptOut,
   ParsedWebhookStatus,
   PreDispatchEligibility,
@@ -400,15 +401,17 @@ export function parsePhoneNumberStoreMap(
 export function parseMetaWebhookPayload(payload: unknown): ParsedMetaWebhook {
   const statuses: ParsedWebhookStatus[] = [];
   const optOuts: ParsedWebhookOptOut[] = [];
+  const inboundWindows: ParsedWebhookInboundWindow[] = [];
   const seenOptOuts = new Set<string>();
+  const seenInbound = new Set<string>();
 
   if (!payload || typeof payload !== 'object') {
-    return { statuses, optOuts };
+    return { statuses, optOuts, inboundWindows };
   }
 
   const root = payload as { entry?: unknown };
   if (!Array.isArray(root.entry)) {
-    return { statuses, optOuts };
+    return { statuses, optOuts, inboundWindows };
   }
 
   for (const entry of root.entry) {
@@ -481,24 +484,36 @@ export function parseMetaWebhookPayload(payload: unknown): ParsedMetaWebhook {
         for (const msg of val.messages) {
           if (!msg || typeof msg !== 'object') continue;
           const m = msg as { from?: unknown; type?: unknown; text?: { body?: unknown } };
-          if (m.type !== 'text') continue;
-          const body = typeof m.text?.body === 'string' ? m.text.body : '';
-          if (!isOptOutCommand(body)) continue;
           const from = typeof m.from === 'string' ? m.from : '';
           const mobileHash = hashCanonicalMobile(from);
+          if (!mobileHash) continue;
+          const body = m.type === 'text' && typeof m.text?.body === 'string' ? m.text.body : '';
           const dedupeKey = `${phoneNumberId}:${mobileHash}`;
-          if (!mobileHash || seenOptOuts.has(dedupeKey)) continue;
-          seenOptOuts.add(dedupeKey);
-          optOuts.push({
-            phoneNumberId,
-            mobileHash,
-            mobileLast4: maskMobileLast4(from),
-            source: 'whatsapp_stop',
-          });
+          if (m.type === 'text' && isOptOutCommand(body)) {
+            if (!seenOptOuts.has(dedupeKey)) {
+              seenOptOuts.add(dedupeKey);
+              optOuts.push({
+                phoneNumberId,
+                mobileHash,
+                mobileLast4: maskMobileLast4(from),
+                source: 'whatsapp_stop',
+              });
+            }
+            // STOP messages must NOT open a 24h messaging window.
+            continue;
+          }
+          if (!seenInbound.has(dedupeKey)) {
+            seenInbound.add(dedupeKey);
+            inboundWindows.push({
+              phoneNumberId,
+              mobileHash,
+              mobileLast4: maskMobileLast4(from),
+            });
+          }
         }
       }
     }
   }
 
-  return { statuses, optOuts };
+  return { statuses, optOuts, inboundWindows };
 }
