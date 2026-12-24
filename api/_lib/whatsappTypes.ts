@@ -17,6 +17,8 @@ export type WhatsAppNotificationStatus =
 
 export type OutcomeCertainty = 'definite' | 'ambiguous';
 
+export type WhatsAppDispatchMode = 'template' | 'text_24h';
+
 export type WhatsAppEventToggles = Record<WhatsAppEventType, boolean>;
 
 export interface OutboxNotificationRow {
@@ -82,7 +84,7 @@ export interface MetaTemplateComponent {
 export interface MetaTemplatePayload {
   name: string;
   language: { code: string };
-  components: MetaTemplateComponent[];
+  components?: MetaTemplateComponent[];
 }
 
 export type ProviderSendResult =
@@ -109,6 +111,11 @@ export type ProviderSendResult =
 export interface WhatsAppProviderAdapter {
   readonly providerName: string;
   sendTemplate(toE164: string, template: MetaTemplatePayload): Promise<ProviderSendResult>;
+  sendText?(
+    toE164: string,
+    body: string,
+    options?: { previewUrl?: boolean }
+  ): Promise<ProviderSendResult>;
 }
 
 export interface CompleteNotificationInput {

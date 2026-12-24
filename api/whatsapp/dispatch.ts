@@ -11,6 +11,7 @@ import {
 } from '../_lib/metaCloudAdapter.js';
 import {
   getTemplateNamesFromEnv,
+  parseDispatchMode,
   verifyTimingSafeSecret,
 } from '../_lib/whatsappCore.js';
 import {
@@ -140,6 +141,7 @@ export default async function handler(req: Req, res: Res) {
     languageCode: (process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en').trim() || 'en',
     templateNames: getTemplateNamesFromEnv(process.env),
     includeOrderUrlButton: process.env.WHATSAPP_INCLUDE_ORDER_URL_BUTTON === 'true',
+    dispatchMode: parseDispatchMode(process.env.WHATSAPP_DISPATCH_MODE),
   });
 
   return res.status(200).json({

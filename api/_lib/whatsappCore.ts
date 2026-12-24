@@ -12,6 +12,7 @@ import type {
   ParsedWebhookStatus,
   PreDispatchEligibility,
   StoreWhatsAppSettings,
+  WhatsAppDispatchMode,
   WhatsAppEventToggles,
   WhatsAppEventType,
 } from './whatsappTypes.js';
@@ -106,6 +107,10 @@ export function normalizeEventToggles(
   };
 }
 
+export function parseDispatchMode(raw: string | undefined): WhatsAppDispatchMode {
+  return String(raw ?? '').trim() === 'text_24h' ? 'text_24h' : 'template';
+}
+
 export function getTemplateNamesFromEnv(
   env: Record<string, string | undefined> = process.env
 ): Record<WhatsAppEventType, string> {
@@ -133,6 +138,14 @@ export function buildOrderStatusTemplate(
   const languageCode = (options.languageCode || 'en').trim() || 'en';
   const name =
     options.templateNames?.[eventType]?.trim() || DEFAULT_TEMPLATE_NAMES[eventType];
+
+  // Built-in Meta `hello_world` template declares 0 parameters — omit `components` completely.
+  if (name === 'hello_world') {
+    return {
+      name: 'hello_world',
+      language: { code: languageCode },
+    };
+  }
 
   const token = formatToken(order.token_no);
   const serviceLabel =
@@ -194,6 +207,41 @@ export function buildOrderStatusTemplate(
     language: { code: languageCode },
     components,
   };
+}
+
+/**
+ * Strictly factual transactional text for opt-in 24h-window staging tests (`WHATSAPP_DISPATCH_MODE=text_24h`).
+ * Minimal PII: token, service label, amount, or cancel reason only — never raw phone, name, or notes.
+ */
+export function buildOrderStatusText(
+  eventType: WhatsAppEventType,
+  order: OrderNotificationSnapshot
+): string {
+  const token = formatToken(order.token_no);
+  const serviceLabel =
+    order.order_type === 'dine_in'
+      ? order.table_no
+        ? `Dine-in ${sanitizeTemplateParam(order.table_no, 16)}`
+        : 'Dine-in'
+      : 'Takeaway';
+  const amount = formatRupees(order.total_paise);
+  const cancelReason = sanitizeTemplateParam(
+    order.cancel_reason || 'Cancelled at counter',
+    80
+  );
+
+  switch (eventType) {
+    case 'received':
+      return `Your order ${token} at The Hunger Hub is received (${serviceLabel}). Total: ${amount}. Please wait for counter confirmation.`;
+    case 'preparing':
+      return `Your order ${token} is now being prepared at The Hunger Hub (${serviceLabel}).`;
+    case 'ready':
+      return `Your order ${token} is ready at The Hunger Hub counter. Payable at counter: ${amount}.`;
+    case 'completed':
+      return `Your order ${token} at The Hunger Hub is completed. Total: ${amount}.`;
+    case 'cancelled':
+      return `Your order ${token} at The Hunger Hub was cancelled (${cancelReason}). Please check with the counter if you need help.`;
+  }
 }
 
 export function isStaleEventForStatus(

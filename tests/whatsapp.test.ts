@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildOrderStatusTemplate,
+  buildOrderStatusText,
   DEFAULT_WHATSAPP_EVENTS,
   evaluatePreDispatchEligibility,
   hashCanonicalMobile,
@@ -11,6 +12,7 @@ import {
   istDayStartIso,
   maskMobileLast4,
   normalizeIndianMobile,
+  parseDispatchMode,
   parseMetaWebhookPayload,
   parsePhoneNumberStoreMap,
   sanitizeTemplateParam,
@@ -257,6 +259,44 @@ describe('whatsappCore helpers', () => {
     expect(serialized).toContain('Rs 185.50');
     expect(serialized).not.toContain('9876543210');
     expect(serialized).not.toContain('Secret Name');
+
+    // Built-in Meta `hello_world` template sends 0 parameters (omits components completely).
+    const helloTpl = buildOrderStatusTemplate('ready', makeOrder(), {
+      languageCode: 'en_US',
+      templateNames: { ready: 'hello_world' },
+      includeOrderUrlButton: true,
+    });
+    expect(helloTpl).toEqual({
+      name: 'hello_world',
+      language: { code: 'en_US' },
+    });
+    expect('components' in helloTpl).toBe(false);
+
+    // Dispatch mode defaults safely to 'template' and accepts only exact 'text_24h'.
+    expect(parseDispatchMode(undefined)).toBe('template');
+    expect(parseDispatchMode('')).toBe('template');
+    expect(parseDispatchMode('text')).toBe('template');
+    expect(parseDispatchMode('text_24h')).toBe('text_24h');
+
+    // Factual 24h-window order status text omits raw phone numbers, names, and promo wording.
+    const sampleOrder = makeOrder({
+      token_no: 7,
+      order_type: 'dine_in',
+      table_no: 'T-02',
+      total_paise: 15000,
+      cancel_reason: 'Item sold out',
+      customer_name: 'Private Guest',
+      mobile: '9876543210',
+    });
+    for (const evt of ['received', 'preparing', 'ready', 'completed', 'cancelled'] as const) {
+      const msg = buildOrderStatusText(evt, sampleOrder);
+      expect(msg).toContain('HH-007');
+      expect(msg).not.toContain('9876543210');
+      expect(msg).not.toContain('Private Guest');
+    }
+    expect(buildOrderStatusText('ready', sampleOrder)).toBe(
+      'Your order HH-007 is ready at The Hunger Hub counter. Payable at counter: Rs 150.'
+    );
   });
 
   it('enforces every pre-dispatch eligibility gate including exact milestone match', () => {
@@ -578,6 +618,77 @@ describe('createMetaCloudAdapter outcome classification', () => {
     );
     expect((await adapterReset.sendTemplate('919876543210', tpl)).kind).toBe('ambiguous_outcome');
   });
+
+  it('sendText validates config/body, sends exact type=text payload, and classifies errors conservatively', async () => {
+    const unconfigured = createMetaCloudAdapter({ phoneNumberId: '123', accessToken: 'tok' });
+    const uncfgRes = await unconfigured.sendText?.('919876543210', 'Hi');
+    expect(uncfgRes?.kind).toBe('permanent_failure');
+
+    const adapterEmpty = createMetaCloudAdapter({
+      phoneNumberId: '123',
+      accessToken: 'tok',
+      apiVersion: TEST_GRAPH_VERSION,
+    });
+    const emptyRes = await adapterEmpty.sendText?.('919876543210', '   ');
+    expect(emptyRes).toEqual({
+      kind: 'permanent_failure',
+      errorCode: 'INVALID_TEXT_BODY',
+      errorSummary: 'Text message body must be 1–4096 characters.',
+    });
+    const tooLongRes = await adapterEmpty.sendText?.('919876543210', 'x'.repeat(4097));
+    expect(tooLongRes?.kind).toBe('permanent_failure');
+
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ messages: [{ id: 'wamid.TEXT_OK' }] }), { status: 200 })
+    );
+    const adapterOk = createMetaCloudAdapter(
+      { phoneNumberId: '123', accessToken: 'tok', apiVersion: TEST_GRAPH_VERSION },
+      fetchMock as typeof fetch
+    );
+    const sentRes = await adapterOk.sendText?.('919876543210', ' Your momos are ready! ');
+    expect(sentRes).toEqual({ kind: 'sent', providerMessageId: 'wamid.TEXT_OK' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const sentBody = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(sentBody).toEqual({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: '919876543210',
+      type: 'text',
+      text: {
+        preview_url: false,
+        body: 'Your momos are ready!',
+      },
+    });
+
+    const adapterWindowClosed = createMetaCloudAdapter(
+      { phoneNumberId: '123', accessToken: 'tok', apiVersion: TEST_GRAPH_VERSION },
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ error: { code: 131047, message: 'Re-engagement message' } }),
+            { status: 400 }
+          )
+      ) as typeof fetch
+    );
+    expect((await adapterWindowClosed.sendText?.('919876543210', 'Hello'))?.kind).toBe(
+      'permanent_failure'
+    );
+
+    const adapter504 = createMetaCloudAdapter(
+      { phoneNumberId: '123', accessToken: 'tok', apiVersion: TEST_GRAPH_VERSION },
+      vi.fn(async () => new Response('gateway timeout', { status: 504 })) as typeof fetch
+    );
+    expect((await adapter504.sendText?.('919876543210', 'Hello'))?.kind).toBe('ambiguous_outcome');
+
+    const abortErr = Object.assign(new Error('aborted'), { name: 'AbortError' });
+    const adapterAbort = createMetaCloudAdapter(
+      { phoneNumberId: '123', accessToken: 'tok', apiVersion: TEST_GRAPH_VERSION },
+      vi.fn(async () => {
+        throw abortErr;
+      }) as typeof fetch
+    );
+    expect((await adapterAbort.sendText?.('919876543210', 'Hello'))?.kind).toBe('ambiguous_outcome');
+  });
 });
 
 describe('runWhatsAppDispatch durable outbox behavior', () => {
@@ -751,6 +862,84 @@ describe('runWhatsAppDispatch durable outbox behavior', () => {
     expect(midStore.rows[0].status).toBe('ambiguous');
     expect(midStore.rows[1].status).toBe('skipped');
     expect(midStore.rows[1].skip_reason).toBe('daily_cap_reached');
+  });
+
+  it('sends 0-parameter hello_world template when configured via templateNames', async () => {
+    const store = new InMemoryDispatchStore();
+    const order = makeOrder();
+    store.settings.set(1, makeSettings());
+    store.orders.set(order.id, order);
+    store.enqueue(order.id, 'ready', order.mobile);
+
+    const sendTemplate = vi.fn(async () => ({ kind: 'sent' as const, providerMessageId: 'wamid.HELLO' }));
+    const summary = await runWhatsAppDispatch({
+      envAutoEnabled: true,
+      store,
+      adapter: { providerName: 'mock', sendTemplate },
+      languageCode: 'en_US',
+      templateNames: { ready: 'hello_world' },
+      dispatchMode: 'template',
+    });
+
+    expect(summary.sent).toBe(1);
+    expect(sendTemplate).toHaveBeenCalledWith('919876543210', {
+      name: 'hello_world',
+      language: { code: 'en_US' },
+    });
+    expect(store.rows[0].status).toBe('sent');
+    expect(store.rows[0].template_name).toBe('hello_world');
+  });
+
+  it('supports opt-in text_24h mode calling sendText only, respecting opt-out and no-retry failures', async () => {
+    const store = new InMemoryDispatchStore();
+    const o1 = makeOrder({ id: '11111111-1111-4111-8111-111111111111', token_no: 7, total_paise: 15000 });
+    const o2 = makeOrder({ id: '22222222-2222-4222-8222-222222222222', mobile: '9876543211' });
+    const o3 = makeOrder({ id: '33333333-3333-4333-8333-333333333333', mobile: '9876543212' });
+    store.settings.set(1, makeSettings());
+    store.orders.set(o1.id, o1);
+    store.orders.set(o2.id, o2);
+    store.orders.set(o3.id, o3);
+    store.enqueue(o1.id, 'ready', o1.mobile);
+    store.enqueue(o2.id, 'ready', o2.mobile);
+    store.enqueue(o3.id, 'ready', o3.mobile);
+    store.optOuts.add(`1:${hashCanonicalMobile(o2.mobile)}`);
+
+    const sendTemplate = vi.fn(async () => ({ kind: 'sent' as const, providerMessageId: 'wamid.UNUSED' }));
+    const sendText = vi.fn(async (to: string) => {
+      if (to === '919876543212') {
+        return {
+          kind: 'permanent_failure' as const,
+          errorCode: '131047',
+          errorSummary: 'Re-engagement message',
+        };
+      }
+      return { kind: 'sent' as const, providerMessageId: 'wamid.TEXT_READY' };
+    });
+
+    const summary = await runWhatsAppDispatch({
+      envAutoEnabled: true,
+      store,
+      adapter: { providerName: 'mock', sendTemplate, sendText },
+      dispatchMode: 'text_24h',
+    });
+
+    expect(sendTemplate).not.toHaveBeenCalled();
+    expect(sendText).toHaveBeenCalledTimes(2);
+    expect(sendText).toHaveBeenNthCalledWith(
+      1,
+      '919876543210',
+      'Your order HH-007 is ready at The Hunger Hub counter. Payable at counter: Rs 150.'
+    );
+    expect(summary.sent).toBe(1);
+    expect(summary.skipped).toBe(1);
+    expect(summary.failed).toBe(1);
+    expect(store.rows[0].status).toBe('sent');
+    expect(store.rows[0].template_name).toBe('text_24h');
+    expect(store.rows[1].status).toBe('skipped');
+    expect(store.rows[1].skip_reason).toBe('opted_out');
+    expect(store.rows[2].status).toBe('failed');
+    expect(store.rows[2].error_code).toBe('131047');
+    expect(store.rows[2].next_retry_at).toBeNull();
   });
 });
 

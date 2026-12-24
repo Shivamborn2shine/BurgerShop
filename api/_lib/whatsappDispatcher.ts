@@ -5,17 +5,20 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
-  hashCanonicalMobile,
   buildOrderStatusTemplate,
+  buildOrderStatusText,
   computeRetryDelayMs,
   evaluatePreDispatchEligibility,
+  hashCanonicalMobile,
   istDayStartIso,
 } from './whatsappCore.js';
 import type {
   CompleteNotificationInput,
   OrderNotificationSnapshot,
   OutboxNotificationRow,
+  ProviderSendResult,
   StoreWhatsAppSettings,
+  WhatsAppDispatchMode,
   WhatsAppDispatchStore,
   WhatsAppEventType,
   WhatsAppProviderAdapter,
@@ -40,8 +43,11 @@ export async function runWhatsAppDispatch(options: {
   languageCode?: string;
   templateNames?: Partial<Record<WhatsAppEventType, string>>;
   includeOrderUrlButton?: boolean;
+  dispatchMode?: WhatsAppDispatchMode;
   now?: Date;
 }): Promise<DispatchRunSummary> {
+  const dispatchMode: WhatsAppDispatchMode =
+    options.dispatchMode === 'text_24h' ? 'text_24h' : 'template';
   if (!options.envAutoEnabled) {
     return {
       status: 'disabled',
@@ -109,13 +115,28 @@ export async function runWhatsAppDispatch(options: {
       continue;
     }
 
-    const template = buildOrderStatusTemplate(row.event_type, order!, {
-      languageCode: options.languageCode,
-      templateNames: options.templateNames,
-      includeOrderUrlButton: options.includeOrderUrlButton,
-    });
+    let templateLabel: string;
+    let result: ProviderSendResult;
 
-    const result = await options.adapter.sendTemplate(eligibility.e164Mobile, template);
+    if (dispatchMode === 'text_24h') {
+      templateLabel = 'text_24h';
+      const text = buildOrderStatusText(row.event_type, order!);
+      result = options.adapter.sendText
+        ? await options.adapter.sendText(eligibility.e164Mobile, text)
+        : {
+            kind: 'permanent_failure',
+            errorCode: 'TEXT_NOT_SUPPORTED',
+            errorSummary: 'Configured WhatsApp adapter does not support 24h free-form text.',
+          };
+    } else {
+      const template = buildOrderStatusTemplate(row.event_type, order!, {
+        languageCode: options.languageCode,
+        templateNames: options.templateNames,
+        includeOrderUrlButton: options.includeOrderUrlButton,
+      });
+      templateLabel = template.name;
+      result = await options.adapter.sendTemplate(eligibility.e164Mobile, template);
+    }
 
     if (result.kind === 'sent') {
       batchAttemptedByStore.set(
@@ -125,7 +146,7 @@ export async function runWhatsAppDispatch(options: {
       await options.store.complete(row.id, row.claim_token, {
         status: 'sent',
         outcomeCertainty: 'definite',
-        templateName: template.name,
+        templateName: templateLabel,
         providerMessageId: result.providerMessageId,
       });
       summary.sent++;
@@ -140,7 +161,7 @@ export async function runWhatsAppDispatch(options: {
       await options.store.complete(row.id, row.claim_token, {
         status: 'failed',
         outcomeCertainty: 'definite',
-        templateName: template.name,
+        templateName: templateLabel,
         nextRetryAt,
         errorCode: result.errorCode,
         errorSummary: result.errorSummary,
@@ -158,7 +179,7 @@ export async function runWhatsAppDispatch(options: {
       await options.store.complete(row.id, row.claim_token, {
         status: 'ambiguous',
         outcomeCertainty: 'ambiguous',
-        templateName: template.name,
+        templateName: templateLabel,
         nextRetryAt: null,
         errorCode: result.errorCode,
         errorSummary: result.errorSummary,
@@ -170,7 +191,7 @@ export async function runWhatsAppDispatch(options: {
     await options.store.complete(row.id, row.claim_token, {
       status: 'failed',
       outcomeCertainty: 'definite',
-      templateName: template.name,
+      templateName: templateLabel,
       nextRetryAt: null,
       errorCode: result.errorCode,
       errorSummary: result.errorSummary,

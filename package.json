@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
+    "wa:test": "node scripts/test-whatsapp.mjs",
     "db:seed-sql": "node scripts/gen-seed.mjs"
   },
   "dependencies": {

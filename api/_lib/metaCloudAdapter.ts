@@ -93,6 +93,143 @@ export function createMetaCloudAdapter(
   const baseUrl = (config.baseUrl || 'https://graph.facebook.com').trim().replace(/\/+$/, '');
   const timeoutMs = config.timeoutMs ?? 8000;
 
+  async function postMetaMessage(
+    toE164: string,
+    bodyPayload: Record<string, unknown>
+  ): Promise<ProviderSendResult> {
+    if (!phoneNumberId || !accessToken || !isValidGraphApiVersion(apiVersion)) {
+      return {
+        kind: 'permanent_failure',
+        errorCode: 'ADAPTER_NOT_CONFIGURED',
+        errorSummary:
+          'Meta Cloud API credentials or verified Graph API version are not configured.',
+      };
+    }
+
+    if (!/^91[6-9]\d{9}$/.test(toE164)) {
+      return {
+        kind: 'permanent_failure',
+        errorCode: 'INVALID_RECIPIENT',
+        errorSummary: 'Recipient number is not a valid canonical Indian mobile.',
+      };
+    }
+
+    const url = `${baseUrl}/${encodeURIComponent(apiVersion)}/${encodeURIComponent(phoneNumberId)}/messages`;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+
+    let res: Response;
+    try {
+      res = await fetchFn(url, {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: toE164,
+          ...bodyPayload,
+        }),
+      });
+    } catch (err) {
+      clearTimeout(timer);
+      return classifyNetworkError(err);
+    }
+
+    let rawText = '';
+    try {
+      rawText = await res.text();
+    } catch (err) {
+      clearTimeout(timer);
+      if (res.ok) {
+        return {
+          kind: 'ambiguous_outcome',
+          errorCode: 'RESPONSE_READ_FAILED',
+          errorSummary:
+            'Provider returned 2xx but body could not be read; not retrying to avoid duplicate send.',
+        };
+      }
+      return classifyNetworkError(err);
+    } finally {
+      clearTimeout(timer);
+    }
+
+    let parsed: Record<string, unknown> | null = null;
+    if (rawText) {
+      try {
+        parsed = JSON.parse(rawText) as Record<string, unknown>;
+      } catch {
+        parsed = null;
+      }
+    }
+
+    if (res.ok) {
+      const messages = parsed?.messages;
+      const firstId =
+        Array.isArray(messages) && messages[0] && typeof messages[0] === 'object'
+          ? (messages[0] as { id?: unknown }).id
+          : undefined;
+      if (typeof firstId === 'string' && firstId.trim().length > 0) {
+        return {
+          kind: 'sent',
+          providerMessageId: firstId.trim(),
+        };
+      }
+      return {
+        kind: 'ambiguous_outcome',
+        errorCode: 'MALFORMED_SUCCESS',
+        errorSummary:
+          'Provider returned 2xx without message id; not retrying to avoid duplicate send.',
+      };
+    }
+
+    const apiErr =
+      parsed?.error && typeof parsed.error === 'object'
+        ? (parsed.error as { code?: unknown; message?: unknown })
+        : undefined;
+    const errCode =
+      apiErr?.code !== undefined && apiErr?.code !== null
+        ? String(apiErr.code).slice(0, 64)
+        : `HTTP_${res.status}`;
+    const errMsg = sanitizeErrorSummary(
+      typeof apiErr?.message === 'string'
+        ? apiErr.message
+        : `Meta API returned HTTP ${res.status}.`
+    );
+
+    if (res.status === 429 || META_RETRYABLE_ERROR_CODES.has(errCode)) {
+      return {
+        kind: 'retryable_failure',
+        errorCode: errCode,
+        errorSummary: errMsg,
+      };
+    }
+
+    if (
+      res.status === 500 ||
+      res.status === 502 ||
+      res.status === 503 ||
+      res.status === 504
+    ) {
+      return {
+        kind: 'ambiguous_outcome',
+        errorCode: errCode,
+        errorSummary: sanitizeErrorSummary(
+          `Provider returned HTTP ${res.status}; send outcome is uncertain and will not be retried automatically.`
+        ),
+      };
+    }
+
+    return {
+      kind: 'permanent_failure',
+      errorCode: errCode,
+      errorSummary: errMsg,
+    };
+  }
+
   return {
     providerName: 'meta_cloud',
 
@@ -100,138 +237,33 @@ export function createMetaCloudAdapter(
       toE164: string,
       template: MetaTemplatePayload
     ): Promise<ProviderSendResult> {
-      if (!phoneNumberId || !accessToken || !isValidGraphApiVersion(apiVersion)) {
+      return postMetaMessage(toE164, {
+        type: 'template',
+        template,
+      });
+    },
+
+    async sendText(
+      toE164: string,
+      body: string,
+      options: { previewUrl?: boolean } = {}
+    ): Promise<ProviderSendResult> {
+      const cleanBody = String(body ?? '').trim();
+      if (!cleanBody || cleanBody.length > 4096) {
         return {
           kind: 'permanent_failure',
-          errorCode: 'ADAPTER_NOT_CONFIGURED',
-          errorSummary:
-            'Meta Cloud API credentials or verified Graph API version are not configured.',
+          errorCode: 'INVALID_TEXT_BODY',
+          errorSummary: 'Text message body must be 1–4096 characters.',
         };
       }
 
-      if (!/^91[6-9]\d{9}$/.test(toE164)) {
-        return {
-          kind: 'permanent_failure',
-          errorCode: 'INVALID_RECIPIENT',
-          errorSummary: 'Recipient number is not a valid canonical Indian mobile.',
-        };
-      }
-
-      const url = `${baseUrl}/${encodeURIComponent(apiVersion)}/${encodeURIComponent(phoneNumberId)}/messages`;
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-
-      let res: Response;
-      try {
-        res = await fetchFn(url, {
-          method: 'POST',
-          signal: ctrl.signal,
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            messaging_product: 'whatsapp',
-            recipient_type: 'individual',
-            to: toE164,
-            type: 'template',
-            template,
-          }),
-        });
-      } catch (err) {
-        clearTimeout(timer);
-        return classifyNetworkError(err);
-      }
-
-      let rawText = '';
-      try {
-        rawText = await res.text();
-      } catch (err) {
-        clearTimeout(timer);
-        if (res.ok) {
-          return {
-            kind: 'ambiguous_outcome',
-            errorCode: 'RESPONSE_READ_FAILED',
-            errorSummary:
-              'Provider returned 2xx but body could not be read; not retrying to avoid duplicate send.',
-          };
-        }
-        return classifyNetworkError(err);
-      } finally {
-        clearTimeout(timer);
-      }
-
-      let parsed: Record<string, unknown> | null = null;
-      if (rawText) {
-        try {
-          parsed = JSON.parse(rawText) as Record<string, unknown>;
-        } catch {
-          parsed = null;
-        }
-      }
-
-      if (res.ok) {
-        const messages = parsed?.messages;
-        const firstId =
-          Array.isArray(messages) && messages[0] && typeof messages[0] === 'object'
-            ? (messages[0] as { id?: unknown }).id
-            : undefined;
-        if (typeof firstId === 'string' && firstId.trim().length > 0) {
-          return {
-            kind: 'sent',
-            providerMessageId: firstId.trim(),
-          };
-        }
-        return {
-          kind: 'ambiguous_outcome',
-          errorCode: 'MALFORMED_SUCCESS',
-          errorSummary:
-            'Provider returned 2xx without message id; not retrying to avoid duplicate send.',
-        };
-      }
-
-      const apiErr =
-        parsed?.error && typeof parsed.error === 'object'
-          ? (parsed.error as { code?: unknown; message?: unknown })
-          : undefined;
-      const errCode =
-        apiErr?.code !== undefined && apiErr?.code !== null
-          ? String(apiErr.code).slice(0, 64)
-          : `HTTP_${res.status}`;
-      const errMsg = sanitizeErrorSummary(
-        typeof apiErr?.message === 'string'
-          ? apiErr.message
-          : `Meta API returned HTTP ${res.status}.`
-      );
-
-      if (res.status === 429 || META_RETRYABLE_ERROR_CODES.has(errCode)) {
-        return {
-          kind: 'retryable_failure',
-          errorCode: errCode,
-          errorSummary: errMsg,
-        };
-      }
-
-      if (
-        res.status === 500 ||
-        res.status === 502 ||
-        res.status === 503 ||
-        res.status === 504
-      ) {
-        return {
-          kind: 'ambiguous_outcome',
-          errorCode: errCode,
-          errorSummary: sanitizeErrorSummary(
-            `Provider returned HTTP ${res.status}; send outcome is uncertain and will not be retried automatically.`
-          ),
-        };
-      }
-
-      return {
-        kind: 'permanent_failure',
-        errorCode: errCode,
-        errorSummary: errMsg,
-      };
+      return postMetaMessage(toE164, {
+        type: 'text',
+        text: {
+          preview_url: Boolean(options.previewUrl),
+          body: cleanBody,
+        },
+      });
     },
   };
 }

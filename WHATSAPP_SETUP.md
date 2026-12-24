@@ -56,7 +56,15 @@ Never prefix any variable below with `VITE_`. Add them only to your server envir
 | `WHATSAPP_HTTP_TIMEOUT_MS` | Dispatch | `8000` | Request timeout (1000–30000 ms). |
 | `WHATSAPP_PHONE_NUMBER_STORE_MAP` | Webhook `POST` | *(unset)* | Optional JSON object mapping Meta `metadata.phone_number_id` → positive integer `store_settings.id` (e.g., `{"12345":1}`). If omitted or key not present, falls back to DB lookup on unique `store_settings.whatsapp_phone_number_id`. **Never falls back to store `1`;** unmapped STOP opt-outs fail closed (`503`). |
 | `WHATSAPP_INCLUDE_ORDER_URL_BUTTON` | Dispatch | `false` | Set `"true"` only if your Meta `received`/`preparing` templates declare a dynamic URL button at index `0`. |
-| `WHATSAPP_TEMPLATE_*` | Dispatch | `hh_order_*` | Override provisional template names (`RECEIVED`, `PREPARING`, `READY`, `COMPLETED`, `CANCELLED`). |
+| `WHATSAPP_DISPATCH_MODE` | Dispatch | `template` | `"template"` (default, production) or `"text_24h"` (opt-in staging test sending factual order text inside an open 24h customer service window). |
+| `WHATSAPP_TEMPLATE_*` | Dispatch | `hh_order_*` | Override provisional template names (`RECEIVED`, `PREPARING`, `READY`, `COMPLETED`, `CANCELLED`). Setting a name to `hello_world` sends 0 parameters automatically. |
+
+### Zero-Approval Staging Test Options (Preview Only)
+1. **Built-in `hello_world` template (0 params, no inbound message needed):**
+   - Set `WHATSAPP_TEMPLATE_READY=hello_world` and `WHATSAPP_TEMPLATE_LANGUAGE=en_US` in Vercel Preview (keep `WHATSAPP_DISPATCH_MODE=template`).
+2. **Real formatted order text inside a 24h window:**
+   - Send `Hi` from your test phone to your Meta WhatsApp number once to open the 24h customer-service window.
+   - Set `WHATSAPP_DISPATCH_MODE=text_24h` in Vercel Preview. Once custom `UTILITY` templates are approved, switch back to `WHATSAPP_DISPATCH_MODE=template` and remove temporary overrides.
 
 ---
 
