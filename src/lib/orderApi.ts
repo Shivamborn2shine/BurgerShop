@@ -42,6 +42,7 @@ import {
   type RecentOrderRef,
   type SendOrderWhatsAppResult,
   type StoreSettings,
+  type WhatsAppOptOutSummary,
 } from './orderTypes';
 import { store } from './storage';
 
@@ -651,7 +652,7 @@ export async function fetchOrderWhatsAppNotifications(
   const { data, error } = await supabase
     .from('whatsapp_notifications')
     .select(
-      'id, order_id, event_type, status, outcome_certainty, template_name, skip_reason, error_code, sent_at, delivered_at, read_at, updated_at'
+      'id, order_id, event_type, mobile_last4, status, outcome_certainty, template_name, skip_reason, error_code, created_at, sent_at, delivered_at, read_at, updated_at'
     )
     .in('order_id', orderIds)
     .order('updated_at', { ascending: false });
@@ -663,6 +664,38 @@ export async function fetchOrderWhatsAppNotifications(
     grouped[row.order_id].push(row);
   }
   return grouped;
+}
+
+export async function fetchRecentWhatsAppNotifications(
+  limit = 30
+): Promise<OrderWhatsAppNotification[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+  const { data, error } = await supabase
+    .from('whatsapp_notifications')
+    .select(
+      'id, order_id, event_type, mobile_last4, status, outcome_certainty, template_name, skip_reason, error_code, created_at, sent_at, delivered_at, read_at, updated_at'
+    )
+    .order('created_at', { ascending: false })
+    .limit(safeLimit);
+
+  if (error || !data) return [];
+  return data as OrderWhatsAppNotification[];
+}
+
+export async function fetchWhatsAppOptOuts(
+  limit = 30
+): Promise<WhatsAppOptOutSummary[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+  const { data, error } = await supabase
+    .from('whatsapp_opt_outs')
+    .select('mobile_last4, source, opted_out_at')
+    .order('opted_out_at', { ascending: false })
+    .limit(safeLimit);
+
+  if (error || !data) return [];
+  return data as WhatsAppOptOutSummary[];
 }
 
 export async function sendOrderWhatsAppViaApi(

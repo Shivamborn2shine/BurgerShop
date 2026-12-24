@@ -25,15 +25,23 @@ export interface OrderWhatsAppNotification {
   id: string;
   order_id: string;
   event_type: OrderStatus;
+  mobile_last4?: string;
   status: WhatsAppNotificationStatus;
   outcome_certainty: 'definite' | 'ambiguous';
   template_name: string;
   skip_reason: string;
   error_code: string;
+  created_at?: string;
   sent_at: string | null;
   delivered_at: string | null;
   read_at: string | null;
   updated_at: string;
+}
+
+export interface WhatsAppOptOutSummary {
+  mobile_last4: string;
+  source: string;
+  opted_out_at: string;
 }
 
 export type SendOrderWhatsAppResult =
