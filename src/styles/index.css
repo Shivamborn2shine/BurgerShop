@@ -13,6 +13,7 @@ body { @apply bg-cream text-char font-sans antialiased; text-rendering: optimize
 .hscroll { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; scrollbar-width: none; }
 .hscroll::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
+.pt-safe { padding-top: max(env(safe-area-inset-top), 0px); }
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
 .tap { @apply transition-transform active:scale-[.97]; }
 .chip { @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] font-semibold text-char tap min-h-[36px] sm:px-3.5 sm:py-2 sm:text-sm sm:min-h-[40px]; }

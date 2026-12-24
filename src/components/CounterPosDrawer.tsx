@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Minus, Plus, Printer, Search, ShoppingBag, X } from 'lucide-react';
+import { Check, Minus, Plus, Printer, Search, ShoppingBag, Trash2, X } from 'lucide-react';
 import { formatINR } from '../lib/money';
+import { categories, POPULAR } from '../data/menu';
 import {
+  normalizeMobile,
   TABLE_OPTIONS,
+  type CustomerProfile,
   type LiveMenuItem,
   type OrderRecord,
   type OrderType,
@@ -10,27 +13,36 @@ import {
 } from '../lib/orderTypes';
 import { placeCounterOrder } from '../lib/orderApi';
 
+const NAME_PRESETS = ['Walk-in', 'Table Guest', 'Phone Order', 'Regular'];
+const NOTE_CHIPS = ['Less spicy', 'Extra chutney', 'No onion', 'Pack separate', 'Make fast'];
+
 /**
- * Walk-in / Phone Quick Order Mini-POS drawer inside /counter.
- * Keeps every order (QR + counter) on the exact same daily HH-### token sequence.
+ * Upgraded Walk-in / Phone Quick Order Mini-POS drawer inside /counter.
+ * Supports guests with or without a phone: smart defaults, 1-tap presets, writable fields,
+ * category rail, known-mobile auto-fill, quick note chips, and Instant Serve option.
  */
 export function CounterPosDrawer({
   menuItems,
+  customers = [],
   onClose,
   onCreated,
 }: {
   menuItems: LiveMenuItem[];
+  customers?: CustomerProfile[];
   onClose: () => void;
-  onCreated: (order: OrderRecord, shouldPrint: boolean) => void;
+  onCreated: (order: OrderRecord, shouldPrint: boolean, instantServe: boolean) => void;
 }) {
+  const [cat, setCat] = useState<string>('popular');
   const [search, setSearch] = useState('');
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [orderType, setOrderType] = useState<OrderType>('takeaway');
   const [tableNo, setTableNo] = useState('T-01');
-  const [customerName, setCustomerName] = useState('');
+  const [customerName, setCustomerName] = useState('Walk-in');
   const [mobile, setMobile] = useState('');
+  const [matchedGuest, setMatchedGuest] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
+  const [instantServe, setInstantServe] = useState(false);
   const [printKot, setPrintKot] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -39,27 +51,34 @@ export function CounterPosDrawer({
     const q = search.trim().toLowerCase();
     return menuItems.filter((m) => {
       if (!m.available) return false;
-      if (!q) return true;
-      return (
-        m.name.toLowerCase().includes(q) ||
-        m.category.toLowerCase().includes(q) ||
-        m.variant_label.toLowerCase().includes(q)
-      );
+      if (q) {
+        return (
+          m.name.toLowerCase().includes(q) ||
+          m.category.toLowerCase().includes(q) ||
+          m.variant_label.toLowerCase().includes(q)
+        );
+      }
+      if (cat === 'popular') return POPULAR.includes(m.dish_id);
+      if (cat === 'all') return true;
+      return m.category === cat;
     });
-  }, [menuItems, search]);
+  }, [menuItems, search, cat]);
 
   const byId = useMemo(() => new Map(menuItems.map((m) => [m.id, m])), [menuItems]);
-  const totalPaise = useMemo(
+  const basketLines = useMemo(
     () =>
-      Object.entries(basket).reduce((sum, [id, qty]) => {
-        const m = byId.get(id);
-        return sum + (m ? m.price_paise * qty : 0);
-      }, 0),
+      Object.entries(basket)
+        .map(([id, qty]) => ({ item: byId.get(id), qty }))
+        .filter((x): x is { item: LiveMenuItem; qty: number } => Boolean(x.item)),
     [basket, byId]
   );
+  const totalPaise = useMemo(
+    () => basketLines.reduce((sum, l) => sum + l.item.price_paise * l.qty, 0),
+    [basketLines]
+  );
   const itemCount = useMemo(
-    () => Object.values(basket).reduce((s, q) => s + q, 0),
-    [basket]
+    () => basketLines.reduce((s, l) => s + l.qty, 0),
+    [basketLines]
   );
 
   const inc = (id: string) => setBasket((b) => ({ ...b, [id]: Math.min(20, (b[id] ?? 0) + 1) }));
@@ -71,6 +90,32 @@ export function CounterPosDrawer({
       else next[id] = q;
       return next;
     });
+
+  const handleMobileChange = (val: string) => {
+    setMobile(val);
+    const norm = normalizeMobile(val);
+    if (norm && customers.length) {
+      const hit = customers.find((c) => c.mobile === norm);
+      if (hit) {
+        setCustomerName(hit.name);
+        setMatchedGuest(`${hit.name} · ${hit.visits} visit${hit.visits === 1 ? '' : 's'}`);
+        return;
+      }
+    }
+    setMatchedGuest(null);
+  };
+
+  const toggleNoteChip = (chip: string) => {
+    setNote((prev) => {
+      const parts = prev
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const exists = parts.some((p) => p.toLowerCase() === chip.toLowerCase());
+      const next = exists ? parts.filter((p) => p.toLowerCase() !== chip.toLowerCase()) : [...parts, chip];
+      return next.join(', ').slice(0, 250);
+    });
+  };
 
   const handleCreate = async () => {
     if (!itemCount || busy) return;
@@ -84,9 +129,9 @@ export function CounterPosDrawer({
         tableNo: orderType === 'dine_in' ? tableNo : '',
         note: note.trim(),
         paymentMethod,
-        items: Object.entries(basket).map(([menuItemId, qty]) => ({ menuItemId, qty })),
+        items: basketLines.map((l) => ({ menuItemId: l.item.id, qty: l.qty })),
       });
-      onCreated(order, printKot);
+      onCreated(order, printKot, instantServe);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Could not create order.');
     } finally {
@@ -103,13 +148,14 @@ export function CounterPosDrawer({
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className="flex h-dvh w-full max-w-lg flex-col bg-cream shadow-lift"
+        className="pt-safe flex h-dvh w-full max-w-xl flex-col bg-cream shadow-lift"
       >
-        <div className="flex items-center justify-between border-b border-line bg-paper px-4 py-3">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-line bg-paper px-4 py-2.5">
           <div>
-            <h2 className="h-display text-xl">Walk-in / Phone Order</h2>
-            <p className="text-xs font-semibold text-brown">
-              Uses the same live HH-### token &amp; KOT queue
+            <h2 className="h-display text-xl leading-tight">New Counter Order</h2>
+            <p className="text-[11px] font-semibold text-brown">
+              No phone needed · Same live HH-### token &amp; KOT queue
             </p>
           </div>
           <button
@@ -122,18 +168,17 @@ export function CounterPosDrawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* Quick order type + payment */}
+        {/* Body */}
+        <div className="flex-1 space-y-3 overflow-y-auto p-3.5 sm:p-4">
+          {/* Order Type + Table */}
           <div className="grid grid-cols-2 gap-2">
             {(['takeaway', 'dine_in'] as const).map((tp) => (
               <button
                 key={tp}
                 type="button"
                 onClick={() => setOrderType(tp)}
-                className={`rounded-xl border-2 py-2 text-xs font-extrabold uppercase ${
-                  orderType === tp
-                    ? 'border-red bg-red/5 text-red'
-                    : 'border-line bg-paper text-brown'
+                className={`rounded-xl border-2 py-2 text-xs font-extrabold uppercase tap ${
+                  orderType === tp ? 'border-red bg-red/5 text-red' : 'border-line bg-paper text-brown'
                 }`}
               >
                 {tp === 'takeaway' ? '🛍️ Takeaway' : '🍽️ Dine-in'}
@@ -142,13 +187,13 @@ export function CounterPosDrawer({
           </div>
 
           {orderType === 'dine_in' && (
-            <div className="flex gap-2">
+            <div className="flex gap-1.5">
               {TABLE_OPTIONS.map((tb) => (
                 <button
                   key={tb}
                   type="button"
                   onClick={() => setTableNo(tb)}
-                  className={`flex-1 rounded-full border py-1.5 text-xs font-extrabold ${
+                  className={`flex-1 rounded-full border py-1.5 text-xs font-extrabold tap ${
                     tableNo === tb ? 'border-char bg-char text-cream' : 'border-line bg-paper text-char'
                   }`}
                 >
@@ -158,66 +203,134 @@ export function CounterPosDrawer({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Name (optional)"
-              className="h-10 rounded-xl border border-line bg-paper px-3 text-sm outline-none focus:border-red"
-            />
-            <input
-              type="tel"
-              inputMode="numeric"
-              value={mobile}
-              onChange={(e) => setMobile(e.target.value)}
-              placeholder="Mobile (optional)"
-              className="h-10 rounded-xl border border-line bg-paper px-3 text-sm tabular-nums outline-none focus:border-red"
-            />
+          {/* Default + Writable Guest Name & Optional Mobile */}
+          <div className="card space-y-2 p-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-brown">Quick Name:</span>
+              {NAME_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    setCustomerName(preset);
+                    setMatchedGuest(null);
+                  }}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold tap ${
+                    customerName === preset
+                      ? 'border-char bg-char text-cream'
+                      : 'border-line bg-cream text-char'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div>
+                <input
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  onFocus={(e) => {
+                    if (NAME_PRESETS.includes(e.target.value)) e.target.select();
+                  }}
+                  placeholder="Customer name (default: Walk-in)"
+                  aria-label="Customer name"
+                  className="h-10 w-full rounded-xl border border-line bg-cream/60 px-3 text-sm font-bold outline-none focus:border-red"
+                />
+              </div>
+              <div>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={mobile}
+                  onChange={(e) => handleMobileChange(e.target.value)}
+                  placeholder="Mobile (optional — skip if no phone)"
+                  aria-label="Mobile number optional"
+                  className="h-10 w-full rounded-xl border border-line bg-cream/60 px-3 text-sm tabular-nums outline-none focus:border-red"
+                />
+                {matchedGuest && (
+                  <div className="mt-0.5 text-[10px] font-extrabold text-leaf">
+                    ✓ Returning guest: {matchedGuest}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
-          {/* Menu search & tap-to-add */}
+          {/* Search + Category Quick Rail */}
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brown" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search dishes to add…"
+              placeholder="Search dishes or tap a category below…"
               className="h-10 w-full rounded-xl border border-line bg-paper pl-9 pr-3 text-sm outline-none focus:border-red"
             />
           </div>
 
-          <div className="card divide-y divide-line overflow-hidden">
-            {filtered.slice(0, 40).map((item) => {
+          {!search.trim() && (
+            <div className="hscroll -mx-1 flex gap-1.5 px-1">
+              {[
+                { id: 'popular', label: '🔥 Popular' },
+                { id: 'all', label: 'All' },
+                ...categories.map((c) => ({ id: c.id, label: `${c.emoji} ${c.name.en}` })),
+              ].map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCat(c.id)}
+                  className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-extrabold tap ${
+                    cat === c.id ? 'border-red bg-red text-cream' : 'border-line bg-paper text-char'
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Dish Grid (easy tablet tap targets) */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {filtered.map((item) => {
               const q = basket[item.id] ?? 0;
               return (
-                <div key={item.id} className="flex items-center justify-between gap-2 px-3 py-2.5">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-bold">
+                <div
+                  key={item.id}
+                  className={`card flex items-center justify-between gap-2 px-3 py-2.5 ${
+                    q > 0 ? 'ring-2 ring-red/50' : ''
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => inc(item.id)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className="truncate text-sm font-bold leading-snug">
                       {item.name}
                       {item.variant_label !== 'Regular' && (
-                        <span className="ml-1 text-xs font-semibold text-brown">({item.variant_label})</span>
+                        <span className="ml-1 text-[11px] font-semibold text-brown">
+                          ({item.variant_label})
+                        </span>
                       )}
                     </div>
-                    <div className="text-xs font-semibold text-brown tabular-nums">
-                      {formatINR(item.price_paise)}
-                    </div>
-                  </div>
+                    <div className="h-num text-sm text-red">{formatINR(item.price_paise)}</div>
+                  </button>
                   {q > 0 ? (
-                    <div className="flex items-center gap-1 rounded-full bg-cream p-0.5">
+                    <div className="flex shrink-0 items-center gap-1 rounded-full bg-cream p-0.5">
                       <button
                         type="button"
                         onClick={() => dec(item.id)}
-                        className="grid h-7 w-7 place-items-center rounded-full bg-paper"
+                        className="grid h-8 w-8 place-items-center rounded-full bg-paper tap"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
-                      <span className="w-5 text-center text-xs font-extrabold tabular-nums">{q}</span>
+                      <span className="h-num w-5 text-center text-sm">{q}</span>
                       <button
                         type="button"
                         onClick={() => inc(item.id)}
-                        className="grid h-7 w-7 place-items-center rounded-full bg-paper"
+                        className="grid h-8 w-8 place-items-center rounded-full bg-paper tap"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -226,7 +339,7 @@ export function CounterPosDrawer({
                     <button
                       type="button"
                       onClick={() => inc(item.id)}
-                      className="rounded-full bg-char px-3 py-1 text-xs font-extrabold text-cream tap"
+                      className="shrink-0 rounded-full bg-char px-3 py-1.5 text-xs font-extrabold text-cream tap"
                     >
                       + Add
                     </button>
@@ -236,17 +349,64 @@ export function CounterPosDrawer({
             })}
           </div>
 
-          <input
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Kitchen note (optional)"
-            className="h-10 w-full rounded-xl border border-line bg-paper px-3 text-sm outline-none focus:border-red"
-          />
+          {/* Quick Note Chips + Writable Note */}
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap gap-1.5">
+              {NOTE_CHIPS.map((chip) => {
+                const active = note.toLowerCase().includes(chip.toLowerCase());
+                return (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => toggleNoteChip(chip)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-bold tap ${
+                      active ? 'border-amber bg-amber/30 text-[#6B3F06]' : 'border-line bg-paper text-brown'
+                    }`}
+                  >
+                    {active ? `✓ ${chip}` : `+ ${chip}`}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Kitchen note (tap chips above or write custom…)"
+              className="h-10 w-full rounded-xl border border-line bg-paper px-3 text-sm outline-none focus:border-red"
+            />
+          </div>
         </div>
 
-        {/* Sticky footer */}
-        <div className="border-t border-line bg-paper p-4 space-y-2.5">
+        {/* Sticky Footer with Live Basket Strip */}
+        <div className="pb-safe border-t border-line bg-paper p-3.5 space-y-2.5">
+          {basketLines.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <div className="hscroll flex flex-1 gap-1.5">
+                {basketLines.map(({ item, qty }) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => dec(item.id)}
+                    className="shrink-0 rounded-full bg-cream px-2.5 py-1 text-[11px] font-bold text-char hover:bg-red/10"
+                    title="Tap to remove 1"
+                  >
+                    <span className="text-red">{qty}×</span> {item.name}
+                    {item.variant_label !== 'Regular' ? ` (${item.variant_label})` : ''}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setBasket({})}
+                className="shrink-0 rounded-full p-1.5 text-brown hover:bg-red/10 hover:text-red"
+                aria-label="Clear basket"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
           <div className="grid grid-cols-3 gap-1.5">
             {([
               ['cash', '💵 Cash Paid'],
@@ -257,7 +417,7 @@ export function CounterPosDrawer({
                 key={val}
                 type="button"
                 onClick={() => setPaymentMethod(val)}
-                className={`rounded-xl border py-2 text-xs font-extrabold ${
+                className={`rounded-xl border py-2 text-xs font-extrabold tap ${
                   paymentMethod === val
                     ? 'border-leaf bg-leaf/10 text-leaf'
                     : 'border-line bg-cream text-brown'
@@ -268,15 +428,27 @@ export function CounterPosDrawer({
             ))}
           </div>
 
-          <label className="flex items-center gap-2 text-xs font-bold text-brown">
-            <input
-              type="checkbox"
-              checked={printKot}
-              onChange={(e) => setPrintKot(e.target.checked)}
-              className="h-4 w-4 accent-red"
-            />
-            <Printer className="h-3.5 w-3.5" /> Auto-open KOT print after creating
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-brown">
+            <label className="inline-flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={instantServe}
+                onChange={(e) => setInstantServe(e.target.checked)}
+                className="h-4 w-4 accent-leaf"
+              />
+              <Check className="h-3.5 w-3.5 text-leaf" />
+              Instant serve (mark Done)
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={printKot}
+                onChange={(e) => setPrintKot(e.target.checked)}
+                className="h-4 w-4 accent-red"
+              />
+              <Printer className="h-3.5 w-3.5" /> Print KOT
+            </label>
+          </div>
 
           {err && <div className="rounded-xl bg-red/10 px-3 py-1.5 text-xs font-bold text-red">{err}</div>}
 
@@ -287,7 +459,9 @@ export function CounterPosDrawer({
             className="btn-red w-full py-3"
           >
             <ShoppingBag className="h-4 w-4" />
-            {busy ? 'Creating…' : `Create Token (${itemCount}) · ${formatINR(totalPaise)}`}
+            {busy
+              ? 'Creating…'
+              : `${instantServe ? 'Complete Order' : 'Create Token'} (${itemCount}) · ${formatINR(totalPaise)}`}
           </button>
         </div>
       </div>

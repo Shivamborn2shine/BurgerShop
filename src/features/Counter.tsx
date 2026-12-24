@@ -12,8 +12,10 @@ import {
   Gift,
   IndianRupee,
   LogOut,
+  Maximize2,
   MessageCircle,
   MessageSquare,
+  Minimize2,
   PauseCircle,
   Pencil,
   PlayCircle,
@@ -22,6 +24,7 @@ import {
   QrCode,
   RefreshCw,
   Search,
+  Smartphone,
   Sparkles,
   Trash2,
   Users,
@@ -149,7 +152,64 @@ export default function Counter() {
   const [wakeLocked, setWakeLocked] = useState(false);
   const [kdsOpen, setKdsOpen] = useState(false);
   const [posOpen, setPosOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [canFullscreen, setCanFullscreen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<{ prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null>(null);
   const [nowMs, setNowMs] = useState(Date.now());
+
+  // Swap manifest to Counter POS fullscreen manifest while on /counter
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const link = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
+    const prevHref = link?.getAttribute('href') || '/manifest.webmanifest';
+    if (link) link.setAttribute('href', '/counter-manifest.webmanifest');
+    return () => {
+      if (link) link.setAttribute('href', prevHref);
+    };
+  }, []);
+
+  // Track Fullscreen API & PWA Install prompt for tablet browser bar removal
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    setCanFullscreen(Boolean(document.documentElement.requestFullscreen));
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+
+    const onInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as unknown as { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> });
+    };
+    window.addEventListener('beforeinstallprompt', onInstall);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', onFs);
+      window.removeEventListener('beforeinstallprompt', onInstall);
+    };
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Blocked by browser policy (e.g. iOS Safari uses Add to Home Screen)
+    }
+  };
+
+  const triggerInstall = async () => {
+    if (!installPrompt) return;
+    try {
+      await installPrompt.prompt();
+      await installPrompt.userChoice;
+    } catch {
+      // user dismissed
+    } finally {
+      setInstallPrompt(null);
+    }
+  };
 
   // Modals
   const [upiModal, setUpiModal] = useState<OrderRecord | null>(null);
@@ -870,10 +930,10 @@ export default function Counter() {
 
   return (
     <>
-      <div className="min-h-dvh bg-cream pb-16">
-        {/* Top Counter Bar */}
-        <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
+      <div className="pb-safe min-h-dvh bg-cream pb-24">
+        {/* Top Counter Bar (compact + safe-area padded for tablets) */}
+        <header className="pt-safe sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2">
             <div className="flex items-center gap-2.5">
               <img src={business.logo.src} alt="" className="h-9 w-9 rounded-full shadow-card" />
               <div className="leading-tight">
@@ -901,10 +961,36 @@ export default function Counter() {
               <button
                 type="button"
                 onClick={() => setPosOpen(true)}
-                className="inline-flex h-9 items-center gap-1 rounded-full bg-red px-3 text-xs font-extrabold text-cream shadow-lift tap"
+                className="inline-flex h-9 items-center gap-1 rounded-full bg-red px-3.5 text-xs font-extrabold text-cream shadow-lift tap"
               >
-                <Plus className="h-3.5 w-3.5" /> Walk-in
+                <Plus className="h-3.5 w-3.5" /> New Order
               </button>
+
+              {canFullscreen && (
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className={`inline-flex h-9 items-center gap-1 rounded-full border px-2.5 text-xs font-bold tap ${
+                    isFullscreen ? 'border-char bg-char text-cream' : 'border-line bg-cream text-char'
+                  }`}
+                  title={isFullscreen ? 'Exit Fullscreen' : 'Hide browser bars (Fullscreen)'}
+                  aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                >
+                  {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                  <span className="hidden lg:inline">{isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
+                </button>
+              )}
+
+              {installPrompt && (
+                <button
+                  type="button"
+                  onClick={triggerInstall}
+                  className="inline-flex h-9 items-center gap-1 rounded-full border border-leaf bg-leaf/10 px-2.5 text-xs font-extrabold text-leaf tap"
+                  title="Install Counter App (no browser bars)"
+                >
+                  <Smartphone className="h-3.5 w-3.5" /> Install
+                </button>
+              )}
 
               <button
                 type="button"
@@ -2275,16 +2361,36 @@ export default function Counter() {
         />
       )}
 
+      {/* Floating Tablet Thumb Button for New Counter Order */}
+      {tab === 'orders' && !posOpen && !kdsOpen && (
+        <button
+          type="button"
+          onClick={() => setPosOpen(true)}
+          className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 rounded-full bg-red px-5 py-3.5 text-sm font-extrabold text-cream shadow-lift tap"
+        >
+          <Plus className="h-5 w-5" /> New Order
+        </button>
+      )}
+
       {/* Walk-in / Phone Quick Order Mini-POS */}
       {posOpen && (
         <CounterPosDrawer
           menuItems={menuItems}
+          customers={allCustomers}
           onClose={() => setPosOpen(false)}
-          onCreated={(order, shouldPrint) => {
+          onCreated={async (order, shouldPrint, instantServe) => {
             setPosOpen(false);
-            setOrders((prev) => [order, ...prev]);
-            setAllOrders((prev) => [order, ...prev]);
-            if (shouldPrint) handlePrintKot(order);
+            let finalOrder = order;
+            if (instantServe) {
+              try {
+                finalOrder = await updateCounterOrder(order.id, { status: 'completed' });
+              } catch {
+                // fallback to created order
+              }
+            }
+            setOrders((prev) => [finalOrder, ...prev]);
+            setAllOrders((prev) => [finalOrder, ...prev]);
+            if (shouldPrint) handlePrintKot(finalOrder);
           }}
         />
       )}
