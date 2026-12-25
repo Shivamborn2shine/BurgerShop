@@ -19,6 +19,9 @@
       "display": [
         "var(--font-display)"
       ],
+      "num": [
+        "var(--font-num)"
+      ],
       "sans": [
         "var(--font-sans)"
       ]
@@ -41,6 +44,7 @@
     "focus": "21 91 154",
     "leaf": "47 125 75",
     "font-display": "Fraunces, Georgia, serif",
+    "font-num": "Oswald, \"Plus Jakarta Sans\", system-ui, sans-serif",
     "font-sans": "\"Plus Jakarta Sans\", \"Noto Sans Devanagari\", system-ui, sans-serif"
   }
 }

@@ -1,0 +1,78 @@
+-- ============================================================================
+-- The Hunger Hub — Menu Seed SQL (AUTO-GENERATED from merchants/hunger-hub/data/menu.ts)
+-- Run `npm run db:seed-sql` after editing menu.ts.
+-- WARNING: Verify printed-menu vs live-site prices with the owner before go-live!
+-- Total: 48 dishes, 59 orderable variants.
+-- ============================================================================
+
+insert into public.menu_items (
+  id, dish_id, name, category, variant_label, price_paise, available, sort_order
+)
+values
+  ('m1-5', 'm1', 'Steamed Momos', 'momos', '5 pcs', 4000, true, 1),
+  ('m1-10', 'm1', 'Steamed Momos', 'momos', '10 pcs', 8000, true, 2),
+  ('m5-5', 'm5', 'Kurkure Momos', 'momos', '5 pcs', 6000, true, 3),
+  ('m5-10', 'm5', 'Kurkure Momos', 'momos', '10 pcs', 11000, true, 4),
+  ('m3-5', 'm3', 'Fried Momos', 'momos', '5 pcs', 5000, true, 5),
+  ('m3-10', 'm3', 'Fried Momos', 'momos', '10 pcs', 10000, true, 6),
+  ('m4-5', 'm4', 'Peri Peri Fried Momos', 'momos', '5 pcs', 6000, true, 7),
+  ('m4-10', 'm4', 'Peri Peri Fried Momos', 'momos', '10 pcs', 11000, true, 8),
+  ('m2-5', 'm2', 'Butter Steamed Momos', 'momos', '5 pcs', 5000, true, 9),
+  ('m2-10', 'm2', 'Butter Steamed Momos', 'momos', '10 pcs', 10000, true, 10),
+  ('m6-5', 'm6', 'White Gravy Momos', 'momos', '5 pcs', 6000, true, 11),
+  ('m6-10', 'm6', 'White Gravy Momos', 'momos', '10 pcs', 11000, true, 12),
+  ('c3-r', 'c3', 'Hakka Noodles', 'chinese', 'Regular', 8000, true, 13),
+  ('c2-h', 'c2', 'Veg Noodles', 'chinese', 'Half', 4000, true, 14),
+  ('c2-f', 'c2', 'Veg Noodles', 'chinese', 'Full', 7000, true, 15),
+  ('c4-r', 'c4', 'Chilli Garlic Noodles', 'chinese', 'Regular', 8000, true, 16),
+  ('c1-r', 'c1', 'Veg Fried Rice', 'chinese', 'Regular', 7000, true, 17),
+  ('c7-r', 'c7', 'Paneer Fried Rice', 'chinese', 'Regular', 10000, true, 18),
+  ('c8-r', 'c8', 'Manchurian', 'chinese', 'Regular', 7000, true, 19),
+  ('c9-r', 'c9', 'Chilli Paneer', 'chinese', 'Regular', 12000, true, 20),
+  ('c5-r', 'c5', 'White Sauce Pasta', 'pasta', 'Regular', 10000, true, 21),
+  ('c6-r', 'c6', 'Red Sauce Pasta', 'pasta', 'Regular', 10000, true, 22),
+  ('s1-r', 's1', 'Veg Maggi', 'pasta', 'Regular', 5000, true, 23),
+  ('s2-r', 's2', 'Cheese Maggi', 'pasta', 'Regular', 7000, true, 24),
+  ('b1-r', 'b1', 'Classic Veg Burger', 'burgers', 'Regular', 4000, true, 25),
+  ('b2-r', 'b2', 'Loaded Veg Cheese Burger', 'burgers', 'Regular', 6000, true, 26),
+  ('w1-r', 'w1', 'Potato Wrap', 'wraps', 'Regular', 6000, true, 27),
+  ('w2-r', 'w2', 'Pindi Chana (Chole) Wrap', 'wraps', 'Regular', 7000, true, 28),
+  ('w3-r', 'w3', 'Paneer Wrap', 'wraps', 'Regular', 9000, true, 29),
+  ('n1-r', 'n1', 'Cheese Corn Sandwich', 'sandwiches', 'Regular', 7000, true, 30),
+  ('b4-r', 'b4', 'Potato Sandwich', 'sandwiches', 'Regular', 7000, true, 31),
+  ('b3-r', 'b3', 'Vegetable Sandwich', 'sandwiches', 'Regular', 7000, true, 32),
+  ('n2-r', 'n2', 'Pindi Chana (Chole) Sandwich', 'sandwiches', 'Regular', 5000, true, 33),
+  ('n3-r', 'n3', 'Paneer Sandwich', 'sandwiches', 'Regular', 8000, true, 34),
+  ('x1-h', 'x1', 'Veg Spring Roll', 'specials', 'Half', 4000, true, 35),
+  ('x1-f', 'x1', 'Veg Spring Roll', 'specials', 'Full', 7000, true, 36),
+  ('x2-h', 'x2', 'Veg Kabab', 'specials', 'Half', 3000, true, 37),
+  ('x2-f', 'x2', 'Veg Kabab', 'specials', 'Full', 6000, true, 38),
+  ('x3-r', 'x3', 'Malai Chaap', 'specials', 'Regular', 10000, true, 39),
+  ('s3-r', 's3', 'Classic Salted Fries', 'fries', 'Regular', 5000, true, 40),
+  ('s4-r', 's4', 'Peri Peri Fries', 'fries', 'Regular', 7000, true, 41),
+  ('s5-r', 's5', 'Loaded Fries', 'fries', 'Regular', 8000, true, 42),
+  ('s6-r', 's6', 'Honey Chilli Fries', 'fries', 'Regular', 8000, true, 43),
+  ('t3-r', 't3', 'Pindi Chana (Chole) Rice Bowl', 'bowls', 'Regular', 7000, true, 44),
+  ('t5-rice', 't5', 'Chilli Paneer Bowl', 'bowls', 'Rice', 10000, true, 45),
+  ('t5-noodles', 't5', 'Chilli Paneer Bowl', 'bowls', 'Noodles', 10000, true, 46),
+  ('t6-rice', 't6', 'Manchurian Bowl', 'bowls', 'Rice', 10000, true, 47),
+  ('t6-noodles', 't6', 'Manchurian Bowl', 'bowls', 'Noodles', 10000, true, 48),
+  ('p1-r', 'p1', 'Chai', 'breakfast', 'Regular', 2000, true, 49),
+  ('p2-r', 'p2', 'Masala Chai', 'breakfast', 'Regular', 3000, true, 50),
+  ('p10-r', 'p10', 'Black Coffee', 'breakfast', 'Regular', 3000, true, 51),
+  ('p3-r', 'p3', 'Coffee', 'breakfast', 'Regular', 5000, true, 52),
+  ('p4-r', 'p4', 'Aloo Paratha', 'breakfast', 'Regular', 6000, true, 53),
+  ('p5-r', 'p5', 'Pyaz Paratha', 'breakfast', 'Regular', 6000, true, 54),
+  ('p6-r', 'p6', 'Paneer Paratha', 'breakfast', 'Regular', 6000, true, 55),
+  ('p7-r', 'p7', 'Laccha Paratha', 'breakfast', 'Regular', 5000, true, 56),
+  ('p8-r', 'p8', 'Dahi', 'breakfast', 'Regular', 2000, true, 57),
+  ('u1-r', 'u1', 'Vegetable Soup', 'soup', 'Regular', 4000, true, 58),
+  ('u2-r', 'u2', 'Noodle Soup', 'soup', 'Regular', 5000, true, 59)
+on conflict (id) do update set
+  dish_id = excluded.dish_id,
+  name = excluded.name,
+  category = excluded.category,
+  variant_label = excluded.variant_label,
+  price_paise = excluded.price_paise,
+  sort_order = excluded.sort_order,
+  updated_at = now();

@@ -1,0 +1,10 @@
+{
+  "manualChunks": {
+    "supabase": [
+      "@supabase/supabase-js"
+    ],
+    "motion": [
+      "framer-motion"
+    ]
+  }
+}
